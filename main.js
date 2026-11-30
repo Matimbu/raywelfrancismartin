@@ -6402,8 +6402,48 @@ let droneFlying = false;
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
   if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")) return;
-  typed = (typed + e.key.toLowerCase()).slice(-4);
-  if (typed === "sova") launchDrone();
+  typed = (typed + e.key.toLowerCase()).slice(-8);
+  if (typed.endsWith("sova")) launchDrone();
+  if (typed === "morpheus") wakeUp();
+});
+
+// Easter egg: type "morpheus" anywhere (or tap "The Matrix" in the chat) and
+// the screen goes dark while Morpheus's line types itself out in green, the
+// way it does in the film. Any tap or key closes it; it fades on its own.
+let awake = false;
+function wakeUp() {
+  if (awake) return;
+  awake = true;
+  const veil = el("div", "wake-up mono");
+  veil.setAttribute("role", "dialog");
+  veil.setAttribute("aria-label", "He's beginning to believe. Morpheus");
+  const line = el("p", "wake-line");
+  const by = el("p", "wake-by", "— Morpheus");
+  veil.append(line, by);
+  document.body.appendChild(veil);
+  requestAnimationFrame(() => veil.classList.add("on"));
+  const text = "He’s beginning to believe.";
+  let k = 0;
+  const type = () => {
+    line.textContent = text.slice(0, ++k);
+    if (k < text.length) setTimeout(type, reduceMotion ? 0 : 70);
+    else veil.classList.add("done");
+  };
+  setTimeout(type, 600);
+  const close = () => {
+    veil.classList.remove("on");
+    removeEventListener("keydown", close);
+    setTimeout(() => {
+      veil.remove();
+      awake = false;
+    }, 500);
+  };
+  veil.addEventListener("click", close);
+  setTimeout(() => addEventListener("keydown", close), 300);
+  setTimeout(close, 6500);
+}
+document.addEventListener("click", (e) => {
+  if (e.target instanceof Element && e.target.matches(".bubble em")) wakeUp();
 });
 
 function launchDrone() {
