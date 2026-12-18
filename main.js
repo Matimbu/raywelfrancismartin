@@ -449,21 +449,42 @@ function rollingDigits(text, spin = false) {
   return wrap;
 }
 
+function malolosMood(hour) {
+  if (hour >= 5 && hour < 9) return { sky: "dawn", note: "early start · coffee & code" };
+  if (hour >= 9 && hour < 17) return { sky: "day", note: "probably building or on campus" };
+  if (hour >= 17 && hour < 21) return { sky: "sunset", note: "golden hour · court or commute" };
+  return { sky: "night", note: "late night · Valorant lobby or shipping" };
+}
+
 function tick() {
   const now = new Date();
   const opts = { timeZone: SITE.timezone, hour: "2-digit", minute: "2-digit", hour12: false };
-  rollText($("clock"), `${town} ${now.toLocaleTimeString("en-GB", opts)}`);
+  const hhmm = now.toLocaleTimeString("en-GB", opts);
+  rollText($("clock"), `${town} ${hhmm}`);
   const full = now.toLocaleTimeString("en-GB", { ...opts, second: "2-digit", timeZoneName: "shortOffset" });
   rollText($("footClock"), `Local time ${full}`);
+  const hour = Number(now.toLocaleTimeString("en-GB", { timeZone: SITE.timezone, hour: "2-digit", hour12: false }));
+  const { sky, note } = malolosMood(isNaN(hour) ? 12 : hour);
+  if (root.dataset.sky !== sky) root.dataset.sky = sky;
+  const live = $("placeLiveText");
+  if (live) live.textContent = `${town} · ${hhmm} · ${note}`;
 }
 tick();
 setInterval(tick, 1000);
 
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+function syncThemeColor() {
+  if (themeMeta) themeMeta.content = root.dataset.theme === "light" ? "#f2f0eb" : "#0a0a0a";
+}
+syncThemeColor();
+
 const toggle = $("themeToggle");
 toggle.addEventListener("click", () => {
+  tactileSound("toggle");
   const next = root.dataset.theme === "light" ? "dark" : "light";
   const apply = () => {
     root.dataset.theme = next;
+    syncThemeColor();
     try { localStorage.setItem("theme", next); } catch (e) {}
   };
   if (!document.startViewTransition || reduceMotion) {
@@ -576,6 +597,13 @@ const place = $("place");
   ["place-row", SITE.place.note],
   ["place-row place-coords", SITE.place.coords]
 ].forEach(([cls, text]) => text && place.appendChild(el("span", cls, text)));
+const placeLive = el("span", "place-live");
+const placeLiveDot = el("i", "place-live-dot");
+const placeLiveText = el("span", "");
+placeLiveText.id = "placeLiveText";
+placeLive.append(placeLiveDot, placeLiveText);
+place.appendChild(placeLive);
+tick();
 // The coordinates spin and lock onto the town as the card appears, like a GPS
 // getting its fix (timed off body.ready in style.css)
 const coords = place.querySelector(".place-coords");
@@ -585,36 +613,166 @@ if (coords && !reduceMotion) {
   coords.append(rollingDigits(SITE.place.coords, true), el("span", "sr-only", SITE.place.coords));
 }
 
-// Floating cards
+// Floating cards: draggable with gentle momentum, and clickable to flip over
+// like a physical print with a mono stamp on the back.
+let floaterTopZ = 4;
+const floaterReset = el("button", "floater-reset mono", "Reset photos ↺");
+floaterReset.type = "button";
+floaterReset.hidden = true;
+$("top").appendChild(floaterReset);
+
+function syncFloaterReset() {
+  const moved = floaterEls.some((c) => c.classList.contains("flipped") || Math.abs(c._dx || 0) > 2 || Math.abs(c._dy || 0) > 2);
+  floaterReset.hidden = !moved;
+}
+
 const floaterEls = SITE.floaters.map((f, i) => {
   const card = el("div", "floater");
   card.style.setProperty("--i", i);
+  card.setAttribute("role", "button");
+  card.setAttribute("tabindex", "0");
+  card.setAttribute("aria-label", `${(f.back && f.back.tag) || "Photo"}: drag to move or click to flip`);
+  card._dx = 0;
+  card._dy = 0;
+  card._vx = 0;
+  card._vy = 0;
   const inner = el("div", "floater-in");
+  const front = el("div", "floater-face floater-front");
   if (f.photo) {
     const img = el("img");
     img.src = f.photo;
     img.alt = "";
-    // If the photo is missing, fall back to the emoji
+    img.draggable = false;
     img.onerror = () => img.replaceWith(el("span", "", f.emoji));
-    inner.appendChild(img);
+    front.appendChild(img);
   } else {
-    inner.appendChild(el("span", "", f.emoji));
+    front.appendChild(el("span", "", f.emoji));
   }
+  const back = el("div", "floater-face floater-back mono");
+  const meta = f.back || { tag: `PRINT · 0${i + 1}`, place: SITE.place.name, note: SITE.statement };
+  back.append(
+    el("span", "fb-tag", meta.tag),
+    el("span", "fb-note", meta.note),
+    el("span", "fb-place", meta.place)
+  );
+  inner.append(front, back);
   card.appendChild(inner);
+  let badge = null;
   if (f.icon || f.badge) {
-    const badge = el("span", "floater-badge");
+    badge = el("span", "floater-badge");
     badge.innerHTML = f.icon ? lineIcon(f.icon) : f.badge;
     card.appendChild(badge);
-    // Hovering wiggles the badge (CSS); a tap does the same on phones
-    card.addEventListener("click", () => {
-      badge.classList.remove("wiggle");
-      void badge.offsetWidth; // restart the animation
-      badge.classList.add("wiggle");
-    });
     badge.addEventListener("animationend", () => badge.classList.remove("wiggle"));
   }
+  const flipCard = () => {
+    card.classList.toggle("flipped");
+    card.style.zIndex = String(++floaterTopZ);
+    tactileSound("flip");
+    if (badge) {
+      badge.classList.remove("wiggle");
+      void badge.offsetWidth;
+      badge.classList.add("wiggle");
+    }
+    syncFloaterReset();
+  };
+  card.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      flipCard();
+    }
+  });
+  let down = false;
+  let moved = false;
+  let sx = 0, sy = 0, ox = 0, oy = 0, lx = 0, ly = 0, lt = 0;
+  let glide = 0;
+  const clampOffset = () => {
+    const maxX = Math.max(120, innerWidth * 0.42);
+    const maxY = Math.max(100, (heroH || innerHeight) * 0.36);
+    card._dx = Math.max(-maxX, Math.min(maxX, card._dx));
+    card._dy = Math.max(-maxY, Math.min(maxY, card._dy));
+  };
+  const applyPos = () => {
+    const d = depths[i % depths.length];
+    const px = reduceMotion ? 0 : easeX * d * -46;
+    const py = reduceMotion ? 0 : easeY * d * -46 - scrollY * d * 0.3;
+    card.style.transform = `translate3d(${(px + card._dx).toFixed(1)}px, ${(py + card._dy).toFixed(1)}px, 0)`;
+  };
+  card._applyPos = applyPos;
+  card.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    cancelAnimationFrame(glide);
+    down = true;
+    moved = false;
+    sx = lx = e.clientX;
+    sy = ly = e.clientY;
+    ox = card._dx;
+    oy = card._dy;
+    lt = performance.now();
+    card._vx = card._vy = 0;
+    card.style.zIndex = String(++floaterTopZ);
+    card.setPointerCapture(e.pointerId);
+  });
+  card.addEventListener("pointermove", (e) => {
+    if (!down) return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) > 6) {
+      moved = true;
+      card.classList.add("dragging");
+    }
+    if (!moved) return;
+    const now = performance.now();
+    const dt = Math.max(8, now - lt);
+    card._vx = ((e.clientX - lx) / dt) * 16;
+    card._vy = ((e.clientY - ly) / dt) * 16;
+    lx = e.clientX;
+    ly = e.clientY;
+    lt = now;
+    card._dx = ox + dx;
+    card._dy = oy + dy;
+    clampOffset();
+    applyPos();
+  });
+  const endDrag = (e) => {
+    if (!down) return;
+    down = false;
+    card.classList.remove("dragging");
+    try { card.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (!moved) {
+      flipCard();
+      return;
+    }
+    syncFloaterReset();
+    if (reduceMotion) return;
+    const coast = () => {
+      card._vx *= 0.89;
+      card._vy *= 0.89;
+      card._dx += card._vx;
+      card._dy += card._vy;
+      clampOffset();
+      applyPos();
+      if (Math.abs(card._vx) > 0.25 || Math.abs(card._vy) > 0.25) glide = requestAnimationFrame(coast);
+    };
+    glide = requestAnimationFrame(coast);
+  };
+  card.addEventListener("pointerup", endDrag);
+  card.addEventListener("pointercancel", endDrag);
   $("floaters").appendChild(card);
   return card;
+});
+
+floaterReset.addEventListener("click", () => {
+  tactileSound("toggle");
+  floaterEls.forEach((c) => {
+    c.classList.remove("flipped", "dragging");
+    c._dx = 0;
+    c._dy = 0;
+    c._vx = 0;
+    c._vy = 0;
+    c.style.zIndex = "";
+    if (c._applyPos) c._applyPos();
+  });
+  syncFloaterReset();
 });
 
 // Marquee (content doubled so the loop is seamless)
@@ -713,11 +871,31 @@ const keyAbilities = {};
 // speaker icons for the sound switch
 const SOUND_ON = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const SOUND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>';
-// whether the wall's sounds are off (see playSound), remembered per browser
+// unified audio mute state (shared across header toggle, Sova wall, vinyl & tactile UI)
 let muted = false;
 try {
   muted = localStorage.getItem("sovaMuted") === "1";
 } catch (e) {}
+const muteListeners = new Set();
+function setMuted(next) {
+  muted = Boolean(next);
+  try { localStorage.setItem("sovaMuted", muted ? "1" : "0"); } catch (e) {}
+  if (muted) stopSounds();
+  muteListeners.forEach((fn) => fn());
+  if (!muted) tactileSound("toggle");
+}
+const headerSound = $("soundToggle");
+if (headerSound) {
+  const syncHeaderSound = () => {
+    headerSound.innerHTML = muted ? SOUND_OFF : SOUND_ON;
+    headerSound.setAttribute("aria-pressed", String(!muted));
+    headerSound.setAttribute("aria-label", muted ? "Unmute site audio" : "Mute site audio");
+    headerSound.classList.toggle("is-muted", muted);
+  };
+  muteListeners.add(syncHeaderSound);
+  headerSound.addEventListener("click", () => setMuted(!muted));
+  syncHeaderSound();
+}
 
 // The 2K cards on the back of the starting five, in the style of 2K26's
 // G.O.A.T. card: "Dark Matter" -> "dark-matter", "G.O.A.T." -> "goat"
@@ -2458,14 +2636,8 @@ function playBoard() {
       toggle.innerHTML = muted ? `${SOUND_OFF}<span>Sound off</span>` : `${SOUND_ON}<span>Sound on</span>`;
       toggle.setAttribute("aria-pressed", String(!muted));
     };
-    toggle.addEventListener("click", () => {
-      muted = !muted;
-      try {
-        localStorage.setItem("sovaMuted", muted ? "1" : "0");
-      } catch (e) {}
-      if (muted) stopSounds();
-      show();
-    });
+    muteListeners.add(show);
+    toggle.addEventListener("click", () => setMuted(!muted));
     show();
     head.appendChild(toggle);
   }
@@ -2737,6 +2909,8 @@ function playBoard() {
       if (canHover) onHover(item, () => board.pick(item.dataset.play));
       item.addEventListener("click", () => board.pick(item.dataset.play));
     });
+    // Interactive half-court shot chart paired with the MyCAREER build
+    block.appendChild(buildShotChart());
   }
 
   // 2K cards come in face down, like opening a MyTEAM pack in 2K26: each MT
@@ -3579,7 +3753,7 @@ function vinylDeck(id) {
       })
       .catch(() => {});
   }, { rootMargin: "800px 0px" }).observe(deck);
-  if (reduceMotion) return { node: deck, play: (on) => deck.classList.toggle("playing", on) };
+  if (reduceMotion) return { node: deck, play: (on) => { deck.classList.toggle("playing", on); vinylCrackle(on); } };
   const spin = record.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
     duration: 1800, // 33 1/3 turns a minute
     iterations: Infinity
@@ -3589,6 +3763,7 @@ function vinylDeck(id) {
   let run = 0;
   const play = (on) => {
     deck.classList.toggle("playing", on);
+    vinylCrackle(on);
     const from = rate;
     const time = on ? 700 : 1400;
     const start = performance.now();
@@ -3854,7 +4029,47 @@ SITE.youtube.forEach((ch, i) => {
   const captionLabel = el("span", "stage-label");
   captionLabel.append(captionState, captionTitle);
   caption.append(captionLabel, openLink);
-  media.append(stage, caption);
+
+  // NLE editor timeline bar under the stage: shows timecode, frame ticks, and
+  // clickable clip markers while keeping the no-autoplay cover rule intact
+  let nle = null;
+  let nleTc = null;
+  let nleHead = null;
+  const nleSegs = [];
+  if (videos.length) {
+    nle = el("div", "nle-bar mono");
+    const nleTop = el("div", "nle-top");
+    nleTc = el("span", "nle-tc", "00:00:00:00");
+    const nleFps = el("span", "nle-fps", tiktok ? "60 FPS · CLIP" : "24 FPS · SEQ");
+    nleTop.append(nleTc, nleFps);
+    const nleTrack = el("div", "nle-track");
+    const nleRuler = el("div", "nle-ruler");
+    nleRuler.setAttribute("aria-hidden", "true");
+    const nleClips = el("div", "nle-clips");
+    videos.forEach((v, idx) => {
+      const seg = el("button", "nle-seg");
+      seg.type = "button";
+      seg.dataset.id = v.id;
+      seg.setAttribute("aria-label", `Jump to ${v.title}`);
+      seg.title = v.title;
+      seg.append(el("span", "nle-seg-num", String(idx + 1).padStart(2, "0")), el("span", "nle-seg-lbl", v.title));
+      seg.addEventListener("click", () => {
+        tactileSound("tick");
+        if (current && current.id === v.id && !playing) return;
+        unpeek();
+        show(v, false);
+      });
+      nleClips.appendChild(seg);
+      nleSegs.push(seg);
+    });
+    nleHead = el("span", "nle-head");
+    nleHead.setAttribute("aria-hidden", "true");
+    nleTrack.append(nleRuler, nleClips, nleHead);
+    nle.append(nleTop, nleTrack);
+    media.append(stage, caption, nle);
+  } else {
+    media.append(stage, caption);
+  }
 
   // Size the stage for the current video: full column width for 16:9,
   // tall but screen-friendly for Shorts
@@ -3868,6 +4083,7 @@ SITE.youtube.forEach((ch, i) => {
       h = w * 16 / 9;
     }
     stage.style.width = caption.style.width = `${w}px`;
+    if (nle) nle.style.width = `${w}px`;
     stage.style.height = `${h}px`;
   }
   stageFits.push(fit);
@@ -3897,6 +4113,15 @@ SITE.youtube.forEach((ch, i) => {
       r.classList.toggle("active", on);
       r.setAttribute("aria-pressed", String(on));
     });
+    if (nle) {
+      const idx = Math.max(0, videos.findIndex((x) => x.id === v.id));
+      const dur = /^\d+:\d\d$/.test(v.note || "") ? `00:${v.note.padStart(5, "0")}:00` : `00:00:${String((idx + 1) * 12).padStart(2, "0")}:00`;
+      nleTc.textContent = play ? `REC ● ${dur}` : `TC ${dur}`;
+      nle.classList.toggle("is-playing", Boolean(play));
+      nleSegs.forEach((s) => s.classList.toggle("active", s.dataset.id === v.id));
+      const pct = videos.length ? ((idx + 0.5) / videos.length) * 100 : 0;
+      nleHead.style.left = `${pct.toFixed(2)}%`;
+    }
     captionState.textContent = play ? "Now playing" : tiktok ? "Clip" : v.short ? "Short" : "Video";
     captionTitle.textContent = v.title;
     linkify(openLink, watchUrl(v, ch));
@@ -4222,9 +4447,11 @@ const captionWatch = new IntersectionObserver((entries) => {
 const shotSrc = (p, width) => p.cover || `assets/gallery/${p.file}-${width}.webp`;
 
 gallery.forEach((p, i) => {
-  const tile = el("button", ["shot", p.wide && "wide", p.fit === "contain" && "contain", "shot-reveal"].filter(Boolean).join(" "));
+  const tile = el("button", ["shot", p.wide && "wide", p.fit === "contain" && "contain", p.fav && "is-fav", "shot-reveal"].filter(Boolean).join(" "));
   tile.type = "button";
   tile.style.setProperty("--d", i % 3);
+  const frameNum = `${String(i + 1).padStart(2, "0")}A`;
+  tile.dataset.frame = frameNum;
   tile.setAttribute("aria-label", p.video ? `Play the clip: ${p.caption}` : `View photo: ${p.caption}`);
   const img = el("img");
   img.loading = "lazy";
@@ -4254,7 +4481,14 @@ gallery.forEach((p, i) => {
     img.addEventListener("error", loaded, { once: true });
   }
   const caption = el("span", "shot-caption mono", p.caption);
-  tile.append(picture, caption);
+  const frameTag = el("span", "shot-frame mono", `${frameNum} · RFM 400`);
+  tile.append(picture, caption, frameTag);
+  if (p.fav) {
+    const mark = el("span", "shot-grease");
+    mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M12 20 L12 10 L24 10 M76 10 L88 10 L88 20 M12 80 L12 90 L24 90 M76 90 L88 90 L88 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="84" cy="16" r="4.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+    tile.appendChild(mark);
+  }
   if (p.video) {
     tile.classList.add("shot-clip");
     tile.appendChild(el("span", "shot-play"));
@@ -4272,6 +4506,58 @@ gallery.forEach((p, i) => {
   tile.addEventListener("click", () => openShot(i));
   $("galleryGrid").appendChild(tile);
 });
+
+// 35mm Contact Sheet toggle + desktop hover optical magnifier loupe
+(function contactSheetControls() {
+  const modes = $("galleryModes");
+  const grid = $("galleryGrid");
+  if (!modes || !grid) return;
+  const btns = [...modes.querySelectorAll(".gm-btn")];
+  const applyMode = (mode, silent) => {
+    const isSheet = mode === "contact";
+    grid.classList.toggle("contact-sheet", isSheet);
+    btns.forEach((b) => {
+      const on = b.dataset.mode === mode;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    try { sessionStorage.setItem("galleryMode", mode); } catch (e) {}
+    if (!silent) tactileSound(isSheet ? "shutter" : "toggle");
+    staggerGallery();
+  };
+  btns.forEach((b) => b.addEventListener("click", () => applyMode(b.dataset.mode, false)));
+  try {
+    const saved = sessionStorage.getItem("galleryMode");
+    if (saved === "contact") applyMode("contact", true);
+  } catch (e) {}
+
+  if (!canHover) return;
+  const loupe = el("div", "cs-loupe");
+  loupe.setAttribute("aria-hidden", "true");
+  document.body.appendChild(loupe);
+  let activeTile = null;
+  grid.addEventListener("pointermove", (e) => {
+    if (!grid.classList.contains("contact-sheet")) { loupe.classList.remove("on"); return; }
+    const tile = e.target.closest(".shot:not(.shot-more)");
+    if (!tile) { loupe.classList.remove("on"); activeTile = null; return; }
+    const img = tile.querySelector("img");
+    if (!img) return;
+    const rect = img.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / rect.width;
+    const ry = (e.clientY - rect.top) / rect.height;
+    if (rx < 0 || rx > 1 || ry < 0 || ry > 1) { loupe.classList.remove("on"); return; }
+    if (activeTile !== tile) {
+      activeTile = tile;
+      loupe.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+    }
+    const zoom = 1.9;
+    loupe.style.backgroundSize = `${(rect.width * zoom).toFixed(0)}px ${(rect.height * zoom).toFixed(0)}px`;
+    loupe.style.backgroundPosition = `${(rx * 100).toFixed(1)}% ${(ry * 100).toFixed(1)}%`;
+    loupe.style.transform = `translate3d(${(e.clientX - 64).toFixed(1)}px, ${(e.clientY - 64).toFixed(1)}px, 0)`;
+    loupe.classList.add("on");
+  });
+  grid.addEventListener("pointerleave", () => { loupe.classList.remove("on"); activeTile = null; });
+})();
 
 // The last tile points to Instagram for the rest
 const instagram = SITE.links.find((l) => l.label === "Instagram" && l.url);
@@ -4443,6 +4729,7 @@ function revealShot(dir, instant = false) {
 }
 
 function openShot(i) {
+  tactileSound("shutter");
   showShot(i);
   lightbox.showModal();
   holdPage(true);
@@ -4758,6 +5045,7 @@ if (SITE.facts && SITE.facts.length) {
     chip.addEventListener("click", () => {
       if (busy) return;
       busy = true;
+      tactileSound("tick");
       chip.classList.add("asked");
       // (on a phone the thread can be off screen: bring the chat into view)
       const box = chat.getBoundingClientRect();
@@ -4773,6 +5061,7 @@ if (SITE.facts && SITE.facts.length) {
       setTimeout(() => {
         typing.remove();
         bubble("them", f.a.split(/\n\n+/));
+        tactileSound("tick");
         busy = false;
       }, reduceMotion ? 0 : 1100);
     });
@@ -5051,7 +5340,158 @@ function audio() {
   if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   return audioCtx;
 }
+let vinylCrackleNode = null;
+let vinylCrackleGain = null;
+function vinylCrackle(on) {
+  if (!on || muted) {
+    if (vinylCrackleGain && audioCtx) {
+      try { vinylCrackleGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08); } catch (e) {}
+    }
+    const old = vinylCrackleNode;
+    vinylCrackleNode = null;
+    vinylCrackleGain = null;
+    if (old) setTimeout(() => { try { old.stop(); } catch (e) {} }, 250);
+    return;
+  }
+  if (vinylCrackleNode) return;
+  const ctx = audio();
+  if (!ctx) return;
+  const len = ctx.sampleRate * 4;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const r = Math.random();
+    d[i] = r > 0.9985 ? (Math.random() * 2 - 1) * 0.55 : (Math.random() * 2 - 1) * 0.025;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const hp = ctx.createBiquadFilter();
+  hp.type = "bandpass";
+  hp.frequency.value = 2600;
+  hp.Q.value = 0.7;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.setTargetAtTime(0.055, ctx.currentTime, 0.25);
+  src.connect(hp).connect(gain).connect(ctx.destination);
+  src.start();
+  vinylCrackleNode = src;
+  vinylCrackleGain = gain;
+}
+
+// Whisper-quiet tactile foley: camera shutter, paper flip, mechanical tick, switch toggle
+function tactileSound(kind) {
+  const ctx = audio();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const out = ctx.createGain();
+  out.gain.value = 0.14;
+  out.connect(ctx.destination);
+  const burst = (at, dur, freq, q, peak) => {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer(ctx);
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + at);
+    g.gain.exponentialRampToValueAtTime(peak, t + at + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    src.connect(f).connect(g).connect(out);
+    src.start(t + at);
+    src.stop(t + at + dur + 0.01);
+  };
+  if (kind === "shutter") {
+    burst(0, 0.028, 2200, 1.4, 0.75);
+    burst(0.036, 0.042, 1450, 1.8, 0.5);
+  } else if (kind === "flip") {
+    burst(0, 0.07, 900, 0.9, 0.45);
+  } else if (kind === "tick") {
+    burst(0, 0.016, 3200, 2.4, 0.42);
+  } else if (kind === "toggle") {
+    burst(0, 0.022, 1800, 2.0, 0.5);
+  }
+}
+
+// Interactive half-court shot chart paired with the MyCAREER build in #court
+function buildShotChart() {
+  const ZONES = [
+    { id: "paint", name: "Paint & Restricted", heat: "hot", rating: "96 Driving Dunk", move: "Back-door cut into a two-hand finish or drop-step spin — and one.", badges: "Posterizer (HOF) · Aerial Wizard (HOF)", d: "M116 28 H204 V104 C204 128 184 142 160 142 C136 142 116 128 116 104 Z", lx: 160, ly: 86 },
+    { id: "mid-left", name: "Left Mid-Post", heat: "hot", rating: "87 Mid-Range", move: "Michael Jordan post fade or DeMar DeRozan hop shot out of the pinch post.", badges: "Post Fade Phenom (Gold) · Shifty Shooter", d: "M44 28 H116 V136 L78 164 C55 140 44 106 44 68 Z", lx: 78, ly: 96 },
+    { id: "mid-right", name: "Right Mid-Post", heat: "hot", rating: "87 Mid-Range", move: "Face-up jab, one dribble pull-up with Mochi (A+ release speed).", badges: "Post-Up Poet · Deadeye", d: "M204 28 H276 V68 C276 106 265 140 242 164 L204 136 Z", lx: 242, ly: 96 },
+    { id: "elbow", name: "High Post / Elbow", heat: "warm", rating: "87 Mid-Range", move: "Horns pick-and-pop — knock down the middy or hit the back-door cutter.", badges: "Set Shot Specialist · Dimer", d: "M78 164 L116 136 C132 146 146 150 160 150 C174 150 188 146 204 136 L242 164 C218 186 190 198 160 198 C130 198 102 186 78 164 Z", lx: 160, ly: 172 },
+    { id: "corner-l", name: "Left Corner 3", heat: "warm", rating: "83 Three-Point", move: "Spot-up off Slippery Off-Ball when the defense collapses on the drive.", badges: "Slippery Off-Ball (Gold) · Deadeye", d: "M12 28 H44 V120 H12 Z", lx: 28, ly: 74 },
+    { id: "corner-r", name: "Right Corner 3", heat: "warm", rating: "83 Three-Point", move: "Catch-and-shoot corner three — feet set, quick trigger.", badges: "Set Shot Specialist · Limitless Range", d: "M276 28 H308 V120 H276 Z", lx: 292, ly: 74 },
+    { id: "top-key", name: "Top of the Key", heat: "neutral", rating: "83 Three-Point", move: "5-out spacing — attack the closeout off Zach LaVine dribble style.", badges: "Strong Handle (HOF) · Lightning Launch", d: "M12 120 H44 C44 166 96 198 160 198 C224 198 276 166 276 120 H308 V244 H12 Z", lx: 160, ly: 222 }
+  ];
+  const wrap = el("div", "shot-chart reveal");
+  const head = el("div", "sc-head");
+  head.append(
+    el("span", "now-label mono", "Shot chart · Half-court zones"),
+    el("span", "sc-legend mono", "<i class='sc-dot hot'></i>Hot <i class='sc-dot warm'></i>Warm <i class='sc-dot neutral'></i>Spacing")
+  );
+  head.lastChild.innerHTML = '<i class="sc-dot hot"></i>Hot <i class="sc-dot warm"></i>Warm <i class="sc-dot neutral"></i>Spacing';
+  const body = el("div", "sc-body");
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 320 256");
+  svg.setAttribute("class", "sc-svg");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Interactive half-court shot chart");
+
+  const zoneNodes = [];
+  ZONES.forEach((z) => {
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", z.d);
+    p.setAttribute("class", `sc-zone sc-${z.heat}`);
+    p.setAttribute("tabindex", "0");
+    p.setAttribute("role", "button");
+    p.setAttribute("aria-label", `${z.name}: ${z.rating}`);
+    p.dataset.zone = z.id;
+    svg.appendChild(p);
+    zoneNodes.push({ z, p });
+  });
+
+  // Crisp minimalist court lines overlay
+  const lines = document.createElementNS(svgNS, "g");
+  lines.setAttribute("class", "sc-lines");
+  lines.setAttribute("pointer-events", "none");
+  lines.innerHTML = '<rect x="12" y="28" width="296" height="216" rx="4"/><rect x="116" y="28" width="88" height="108"/><path d="M44 28 V120 C44 166 96 198 160 198 C224 198 276 166 276 120 V28"/><circle cx="160" cy="136" r="34" stroke-dasharray="4 4"/><line x1="140" y1="42" x2="180" y2="42" stroke-width="2"/><circle cx="160" cy="52" r="6"/>';
+  svg.appendChild(lines);
+
+  const info = el("div", "sc-info");
+  const zTag = el("span", "sc-tag mono");
+  const zTitle = el("h4", "sc-title");
+  const zMove = el("p", "sc-move");
+  const zBadges = el("p", "sc-badges mono");
+  info.append(zTag, zTitle, zMove, zBadges);
+
+  const selectZone = (z, silent) => {
+    zoneNodes.forEach(({ z: item, p }) => p.classList.toggle("active", item.id === z.id));
+    zTag.textContent = `${z.heat.toUpperCase()} ZONE · ${z.rating}`;
+    zTag.dataset.heat = z.heat;
+    zTitle.textContent = z.name;
+    zMove.textContent = z.move;
+    zBadges.textContent = z.badges;
+    if (!silent) tactileSound("tick");
+  };
+  zoneNodes.forEach(({ z, p }) => {
+    if (canHover) p.addEventListener("pointerenter", () => selectZone(z, true));
+    p.addEventListener("click", () => selectZone(z, false));
+    p.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectZone(z, false); }
+    });
+  });
+  selectZone(ZONES[0], true);
+
+  body.append(svg, info);
+  wrap.append(head, body);
+  return wrap;
+}
+
 function stopSounds() {
+  vinylCrackle(false);
   sounding.clear();
   playingNow.forEach((source) => {
     try {
@@ -6555,8 +6995,9 @@ function frame() {
 
   if ((scrolled || drifting) && y < heroH * 1.2) {
     floaterEls.forEach((f, i) => {
+      if (f.classList.contains("dragging")) return;
       const d = depths[i % depths.length];
-      f.style.transform = `translate3d(${(easeX * d * -46).toFixed(1)}px, ${(easeY * d * -46 - y * d * 0.3).toFixed(1)}px, 0)`;
+      f.style.transform = `translate3d(${(easeX * d * -46 + (f._dx || 0)).toFixed(1)}px, ${(easeY * d * -46 - y * d * 0.3 + (f._dy || 0)).toFixed(1)}px, 0)`;
     });
   }
 
@@ -6583,12 +7024,37 @@ if (reduceMotion) {
   requestAnimationFrame(frame);
 }
 
+// Populate the custom 1-page Print Zine (@media print) from SITE
+(function populatePrintZine() {
+  const zine = $("printZine");
+  if (!zine) return;
+  $("pzName").textContent = SITE.fullName;
+  $("pzRoles").textContent = `${SITE.roles.join(" · ")} — ${SITE.statement}`;
+  const bio = $("pzBio");
+  (SITE.about || []).forEach((p) => bio.appendChild(el("p", "", p.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"))));
+  const beliefs = $("pzBeliefs");
+  (SITE.beliefs || []).slice(0, 5).forEach((b) => beliefs.appendChild(el("li", "", b.replace(/\*/g, ""))));
+  const crafts = $("pzCrafts");
+  (SITE.crafts || []).filter((c) => !isTodo(c.name, c.summary)).slice(0, 7).forEach((c) => {
+    const li = el("li");
+    li.append(el("strong", "", c.name), document.createTextNode(c.year ? ` (${c.year})` : ""), c.summary ? el("span", "pz-sub", ` — ${c.summary}`) : document.createTextNode(""));
+    crafts.appendChild(li);
+  });
+  const links = $("pzLinks");
+  (SITE.links || []).slice(0, 7).forEach((l) => {
+    links.appendChild(el("li", "", `${l.label}: ${l.value}`));
+  });
+  $("pzPlace").textContent = `${SITE.place.name}, ${SITE.place.note} (${SITE.place.coords})`;
+  $("pzMotto").textContent = `“${SITE.motto}”`;
+})();
+
 // Pressing should feel like pressing: buttons, pills and tiles dip a little
 // while held and come back when let go (Emil Kowalski's press rule: a quick
 // ease-out, 0.97 for controls, less for big surfaces)
 const PRESSABLE = ".lock-in-btn, .kit-slot, .agent-voice, .lb-btn, .lb-play, .header-link, .channel-visit, " +
-  ".sound-switch, .story-photo, button.ww-spec, .theme-toggle, .ult-button, .video-row, .thumb, .shot, .shot-more, " +
-  ".peek-more, .peek-less, .peek-card, .craft-row, .link, .shot-meter, .play-replay, .pack-again, .tk-switch, .recent";
+  ".sound-switch, .sound-toggle, .gm-btn, .nle-seg, .floater-reset, .story-photo, button.ww-spec, .theme-toggle, " +
+  ".ult-button, .video-row, .thumb, .shot, .shot-more, .peek-more, .peek-less, .peek-card, .craft-row, .link, " +
+  ".shot-meter, .play-replay, .pack-again, .tk-switch, .recent";
 if (!reduceMotion) {
   document.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
@@ -6669,4 +7135,30 @@ setupUltButton();
   addEventListener("resize", () => hovering || rest());
   set((x = activeX() ?? 0));
   rest();
+})();
+
+// Section snap: when the scroll comes to rest near the start of a section
+// (within a quarter of the screen), the page glides the rest of the way and
+// settles on it, so each chapter lands cleanly. Long sections stay free to
+// read; it never jumps a whole section. Computers (with Lenis) only; phones
+// get the same with CSS (scroll-snap, see style.css).
+(() => {
+  if (!lenis || reduceMotion) return;
+  const stops = () => [...document.querySelectorAll("main > section")].map((s) => s.getBoundingClientRect().top + scrollY - 60);
+  let rest = 0;
+  let snapping = false;
+  lenis.on("scroll", () => {
+    if (snapping) return;
+    clearTimeout(rest);
+    rest = setTimeout(() => {
+      if (document.documentElement.classList.contains("held") || document.querySelector("dialog[open]")) return;
+      const y = scrollY;
+      const near = stops().reduce((best, s) => (Math.abs(s - y) < Math.abs(best - y) ? s : best), -1e9);
+      const gap = near - y;
+      if (Math.abs(gap) < 3 || Math.abs(gap) > innerHeight * 0.25) return;
+      snapping = true;
+      lenis.scrollTo(near, { duration: 0.7, easing: (t) => 1 - Math.pow(1 - t, 3), onComplete: () => (snapping = false) });
+      setTimeout(() => (snapping = false), 900);
+    }, 160);
+  });
 })();

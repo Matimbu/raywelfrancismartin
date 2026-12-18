@@ -26,6 +26,9 @@ const SITE = {
   // new since their last visit; anything older than 30 days never shows.
   // `href` is a spot on the page (#five, #court, #channels...) or a page.
   recent: [
+    { date: "2026-12-18", text: "35mm contact sheet & loupe in Moments", href: "#gallery" },
+    { date: "2026-12-18", text: "Half-court shot chart on the court", href: "#court" },
+    { date: "2026-12-18", text: "Drag & flip the hero photos", href: "#top" },
     { date: "2026-10-06", text: "Off the record: things you don’t know about me", href: "#hobbies" },
     { date: "2026-10-05", text: "Where I'm from: born on an island in Malaysia", href: "#about" },
     { date: "2026-09-28", text: "CampusQue, a campus queue system, in the works", href: "#crafts" },
@@ -56,10 +59,10 @@ const SITE = {
   // Order = position: 1 top-left (tall), 2 top-right, 3 bottom-left (small
   // square), 4 bottom-right (wide). Photos face toward the name.
   floaters: [
-    { emoji: "🎨", photo: "assets/me-shop.webp", icon: "brush" },
-    { emoji: "🎮", photo: "assets/me-cafe.webp", icon: "controller" },
-    { emoji: "📷", photo: "assets/me-camera.webp", icon: "camera" },
-    { emoji: "🏀", photo: "assets/me-sofa.webp", icon: "ball" }
+    { emoji: "🎨", photo: "assets/me-shop.webp", icon: "brush", back: { tag: "CRAFT · 01", place: "Malolos, PH", note: "Custom jacket run — made it my own." } },
+    { emoji: "🎮", photo: "assets/me-cafe.webp", icon: "controller", back: { tag: "OFF CLOCK · 02", place: "Malolos, PH", note: "Between builds, ranked lobbies and coffee." } },
+    { emoji: "📷", photo: "assets/me-camera.webp", icon: "camera", back: { tag: "MOMENTS · 03", place: "Malolos, PH", note: "People change, memories don't." } },
+    { emoji: "🏀", photo: "assets/me-sofa.webp", icon: "ball", back: { tag: "HOOPS · 04", place: "Malolos, PH", note: "Focus on what I can control." } }
   ],
 
   marquee: ["C#", "Graphic design", "Basketball", "Valorant", "WinForms", "Photoshop", "Video editing", "Unity", "The Court's Coder"],
@@ -659,21 +662,24 @@ const SITE = {
       file: "studio-chair",
       caption: "Channel inner energy",
       alt: "Raywel sitting on an orange chair in front of a graffiti wall",
-      story: "Just finding the vibe."
+      story: "Just finding the vibe.",
+      fav: true
     },
     { file: "under-the-lights", caption: "Under the lights", alt: "Raywel looking up under a tree strung with lights at night" },
     {
       file: "custom-jersey",
       caption: "Custom jacket",
       alt: "Raywel in sunglasses holding a blue jacket with RAYWEL on it",
-      story: "Made it my own."
+      story: "Made it my own.",
+      fav: true
     },
     {
       file: "valorant-champs",
       caption: "Syntax Valorant Cup champions",
       alt: "LED screen announcing Parokya ni Manoy as Syntax Valorant Cup champions",
       wide: true,
-      story: "April 19, 2023. One of two golds from our Valorant run."
+      story: "April 19, 2023. One of two golds from our Valorant run.",
+      fav: true
     },
     {
       file: "it-congress",
@@ -697,7 +703,7 @@ const SITE = {
     { file: "cat-cameo", caption: "Cat cameo", alt: "Raywel holding a black cat" },
     { file: "nubi", caption: "Nubi, my cat", alt: "Nubi, a black cat, next to a blurred bunch of sunflowers" },
     { file: "behind-the-camera", caption: "Behind the camera", alt: "A hand on a camera whose screen shows the lens" },
-    { file: "the-squad", caption: "The squad", alt: "A big group selfie with friends" },
+    { file: "the-squad", caption: "The squad", alt: "A big group selfie with friends", fav: true },
     {
       file: "sti-elevator",
       caption: "The STI elevator",
