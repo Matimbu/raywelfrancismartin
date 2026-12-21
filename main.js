@@ -74,7 +74,7 @@ if (window.Lenis && !reduceMotion && !matchMedia("(pointer: coarse)").matches) {
   requestAnimationFrame(raf);
 }
 
-// Hold the page still (under the opening curtain, behind the photo viewer and
+// Hold the page still (behind the photo viewer and
 // the game) and let it go again: Lenis does it where it runs, the page's own
 // scrolling stops elsewhere
 function holdPage(on) {
@@ -449,13 +449,6 @@ function rollingDigits(text, spin = false) {
   return wrap;
 }
 
-function malolosMood(hour) {
-  if (hour >= 5 && hour < 9) return { sky: "dawn", note: "early start · coffee & code" };
-  if (hour >= 9 && hour < 17) return { sky: "day", note: "probably building or on campus" };
-  if (hour >= 17 && hour < 21) return { sky: "sunset", note: "golden hour · court or commute" };
-  return { sky: "night", note: "late night · Valorant lobby or shipping" };
-}
-
 function tick() {
   const now = new Date();
   const opts = { timeZone: SITE.timezone, hour: "2-digit", minute: "2-digit", hour12: false };
@@ -463,20 +456,28 @@ function tick() {
   rollText($("clock"), `${town} ${hhmm}`);
   const full = now.toLocaleTimeString("en-GB", { ...opts, second: "2-digit", timeZoneName: "shortOffset" });
   rollText($("footClock"), `Local time ${full}`);
-  const hour = Number(now.toLocaleTimeString("en-GB", { timeZone: SITE.timezone, hour: "2-digit", hour12: false }));
-  const { sky, note } = malolosMood(isNaN(hour) ? 12 : hour);
-  if (root.dataset.sky !== sky) root.dataset.sky = sky;
-  const live = $("placeLiveText");
-  if (live) live.textContent = `${town} · ${hhmm} · ${note}`;
 }
 tick();
 setInterval(tick, 1000);
 
 const themeMeta = document.querySelector('meta[name="theme-color"]');
 function syncThemeColor() {
-  if (themeMeta) themeMeta.content = root.dataset.theme === "light" ? "#f2f0eb" : "#0a0a0a";
+  if (themeMeta) themeMeta.content = root.dataset.theme === "light" ? "#f7f4ec" : "#191917";
 }
 syncThemeColor();
+
+// Scroll telemetry progress fallback for browsers without native CSS scroll-driven animations
+(function scrollProgressFallback() {
+  const bar = $("scrollProgress");
+  if (!bar || (window.CSS && CSS.supports && CSS.supports("animation-timeline", "scroll()"))) return;
+  const update = () => {
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    bar.style.setProperty("--scroll-p", Math.min(1, Math.max(0, window.scrollY / max)).toFixed(4));
+  };
+  addEventListener("scroll", update, { passive: true });
+  addEventListener("resize", update, { passive: true });
+  update();
+})();
 
 const toggle = $("themeToggle");
 toggle.addEventListener("click", () => {
@@ -512,36 +513,14 @@ toggle.addEventListener("click", () => {
 //  Hero
 // ============================================================
 
-// Each letter's delay follows a U-shaped curve: the outer letters land
-// first and the middle ones follow. Scrolling lifts them along the same
-// curve, so the name bends into a smile as you leave the hero.
 function buildName(node, lines) {
   node.setAttribute("aria-label", lines.join(" "));
-  lines.forEach((line, row) => {
-    const lineEl = el("span", "name-line");
-    lineEl.setAttribute("aria-hidden", "true");
-    const letters = [...line];
-    letters.forEach((ch, i) => {
-      const t = letters.length > 1 ? i / (letters.length - 1) : 0.5;
-      const curve = Math.abs(Math.cos(t * Math.PI));
-      const outer = el("span", "nl");
-      outer.style.setProperty("--delay", `${Math.round((1 - curve) * 550 + row * 180)}ms`);
-      const inner = el("span", "nl-in", ch);
-      inner.style.setProperty("--c", curve.toFixed(3));
-      outer.appendChild(inner);
-      lineEl.appendChild(outer);
-    });
-    node.appendChild(lineEl);
-  });
+  lines.forEach(line => node.appendChild(el("span", "name-line", line)));
 }
 buildName($("heroName"), [SITE.firstName, SITE.middleName, SITE.lastName].filter(Boolean));
+$("statement").textContent = SITE.statement;
 
-const roles = $("roles");
-const statement = $("statement");
-roles.textContent = SITE.roles.join(" · ");
-statement.textContent = SITE.statement;
-
-// Recently added: what's new on the site, in a small pill over the name that
+// Recently added: what's new on the site, under Right now that
 // rolls through the items and takes you to the one showing. Someone who's
 // been here before sees only what's new since their last visit (their last
 // browser session); anything older than 30 days never shows.
@@ -579,43 +558,20 @@ statement.textContent = SITE.statement;
   };
   show(0);
   if (fresh.length > 1 && !reduceMotion) {
-    // (holds still while the pointer is on it, and once the hero is scrolled away)
+    // (holds still while the pointer is on it, and once the link is scrolled away)
     setInterval(() => {
-      if (pill.matches(":hover") || scrollY > innerHeight) return;
+      if (pill.matches(":hover, :focus") || pill.getBoundingClientRect().bottom < 0) return;
       show((at + 1) % fresh.length);
     }, 4200);
   }
-  $("heroName").before(pill);
+  document.querySelector("#about .now").appendChild(pill);
 })();
 
-// Location card
-const place = $("place");
-[
-  ["place-label", `📍 ${SITE.place.label}`],
-  ["place-name", SITE.place.name],
-  ["place-row", `Pronounced as  ${SITE.place.pronounced}`],
-  ["place-row", SITE.place.note],
-  ["place-row place-coords", SITE.place.coords]
-].forEach(([cls, text]) => text && place.appendChild(el("span", cls, text)));
-const placeLive = el("span", "place-live");
-const placeLiveDot = el("i", "place-live-dot");
-const placeLiveText = el("span", "");
-placeLiveText.id = "placeLiveText";
-placeLive.append(placeLiveDot, placeLiveText);
-place.appendChild(placeLive);
-tick();
-// The coordinates spin and lock onto the town as the card appears, like a GPS
-// getting its fix (timed off body.ready in style.css)
-const coords = place.querySelector(".place-coords");
-if (coords && !reduceMotion) {
-  coords.textContent = "";
-  coords.classList.add("locating");
-  coords.append(rollingDigits(SITE.place.coords, true), el("span", "sr-only", SITE.place.coords));
-}
+$("place").textContent = SITE.place.name + ", " + SITE.place.note;
 
 // Floating cards: draggable with gentle momentum, and clickable to flip over
 // like a physical print with a mono stamp on the back.
-let floaterTopZ = 4;
+
 const floaterReset = el("button", "floater-reset mono", "Reset photos ↺");
 floaterReset.type = "button";
 floaterReset.hidden = true;
@@ -631,7 +587,7 @@ const floaterEls = SITE.floaters.map((f, i) => {
   card.style.setProperty("--i", i);
   card.setAttribute("role", "button");
   card.setAttribute("tabindex", "0");
-  card.setAttribute("aria-label", `${(f.back && f.back.tag) || "Photo"}: drag to move or click to flip`);
+  card.setAttribute("aria-label", `${f.alt || "Photo"}. Flip photo`);
   card._dx = 0;
   card._dy = 0;
   card._vx = 0;
@@ -657,24 +613,14 @@ const floaterEls = SITE.floaters.map((f, i) => {
   );
   inner.append(front, back);
   card.appendChild(inner);
-  let badge = null;
-  if (f.icon || f.badge) {
-    badge = el("span", "floater-badge");
-    badge.innerHTML = f.icon ? lineIcon(f.icon) : f.badge;
-    card.appendChild(badge);
-    badge.addEventListener("animationend", () => badge.classList.remove("wiggle"));
-  }
   const flipCard = () => {
-    card.classList.toggle("flipped");
-    card.style.zIndex = String(++floaterTopZ);
+    const flipped = card.classList.toggle("flipped");
+    card.setAttribute("aria-pressed", String(flipped));
+    card.setAttribute("aria-label", flipped ? meta.note + " Flip photo back" : (f.alt || "Photo") + ". Flip photo");
     tactileSound("flip");
-    if (badge) {
-      badge.classList.remove("wiggle");
-      void badge.offsetWidth;
-      badge.classList.add("wiggle");
-    }
     syncFloaterReset();
   };
+  card.setAttribute("aria-pressed", "false");
   card.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -692,11 +638,9 @@ const floaterEls = SITE.floaters.map((f, i) => {
     card._dy = Math.max(-maxY, Math.min(maxY, card._dy));
   };
   const applyPos = () => {
-    const d = depths[i % depths.length];
-    const px = reduceMotion ? 0 : easeX * d * -46;
-    const py = reduceMotion ? 0 : easeY * d * -46 - scrollY * d * 0.3;
-    card.style.transform = `translate3d(${(px + card._dx).toFixed(1)}px, ${(py + card._dy).toFixed(1)}px, 0)`;
+    card.style.transform = `translate3d(${card._dx}px, ${card._dy}px, 0)`;
   };
+  card._stop = () => cancelAnimationFrame(glide);
   card._applyPos = applyPos;
   card.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
@@ -709,11 +653,11 @@ const floaterEls = SITE.floaters.map((f, i) => {
     oy = card._dy;
     lt = performance.now();
     card._vx = card._vy = 0;
-    card.style.zIndex = String(++floaterTopZ);
+
     card.setPointerCapture(e.pointerId);
   });
   card.addEventListener("pointermove", (e) => {
-    if (!down) return;
+    if (!down || e.pointerType === "touch") return;
     const dx = e.clientX - sx;
     const dy = e.clientY - sy;
     if (!moved && Math.hypot(dx, dy) > 6) {
@@ -738,6 +682,7 @@ const floaterEls = SITE.floaters.map((f, i) => {
     down = false;
     card.classList.remove("dragging");
     try { card.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (e.type === "pointercancel") { syncFloaterReset(); return; }
     if (!moved) {
       flipCard();
       return;
@@ -761,19 +706,32 @@ const floaterEls = SITE.floaters.map((f, i) => {
   return card;
 });
 
-floaterReset.addEventListener("click", () => {
-  tactileSound("toggle");
-  floaterEls.forEach((c) => {
-    c.classList.remove("flipped", "dragging");
-    c._dx = 0;
-    c._dy = 0;
-    c._vx = 0;
-    c._vy = 0;
-    c.style.zIndex = "";
-    if (c._applyPos) c._applyPos();
+let printIndex = 0;
+function showPrint(step = 0) {
+  const count = floaterEls.length;
+  document.querySelector(".album").hidden = !count;
+  if (!count) return;
+  printIndex = (printIndex + step + count) % count;
+  floaterEls.forEach((card, i) => {
+    const depth = (i - printIndex + count) % count;
+    card._stop();
+    card.classList.remove("flipped", "dragging");
+    card.setAttribute("aria-pressed", "false");
+    card.setAttribute("aria-label", (SITE.floaters[i].alt || "Photo") + ". Flip photo");
+    card._dx = card._dy = 0;
+    card._applyPos();
+    card.dataset.depth = depth;
+    card.style.zIndex = count - depth;
+    card.tabIndex = depth ? -1 : 0;
+    card.setAttribute("aria-hidden", String(depth > 0));
   });
+  $("printNumber").textContent = `${String(printIndex + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}`;
   syncFloaterReset();
-});
+}
+$("prevPrint").addEventListener("click", () => showPrint(-1));
+$("nextPrint").addEventListener("click", () => showPrint(1));
+floaterReset.addEventListener("click", () => showPrint());
+showPrint();
 
 // Marquee (content doubled so the loop is seamless)
 const track = $("marquee");
@@ -784,31 +742,7 @@ for (let copy = 0; copy < 2; copy++) {
   });
 }
 
-function startIntro() {
-  document.body.classList.add("ready");
-  // once the cards have landed, hovering them can react right away
-  setTimeout(() => document.body.classList.add("settled"), 2600);
-  scramble(roles, roles.textContent, 1100, 700);
-  scramble(statement, statement.textContent, 1500, 1000);
-}
-const fontsReady = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
-if (root.classList.contains("intro")) {
-  // First visit this session: the monogram fades in, then the curtain lifts
-  // and the hero plays underneath it
-  holdPage(true); // no scrolling under the curtain
-  fontsReady.then(() => {
-    root.classList.add("intro-show");
-    setTimeout(() => {
-      root.classList.add("intro-open");
-      holdPage(false);
-      startIntro();
-      try { sessionStorage.setItem("introSeen", "1"); } catch (e) {}
-      setTimeout(() => root.classList.remove("intro", "intro-show", "intro-open"), 1200);
-    }, 1150);
-  });
-} else {
-  fontsReady.then(startIntro);
-}
+document.body.classList.add("ready", "settled");
 
 // ============================================================
 //  About
@@ -2294,7 +2228,7 @@ function playBoard() {
       return;
     }
     live.remove();
-    if (e.type === "pointercancel") return;
+    if (e.type === "pointercancel") { syncFloaterReset(); return; }
     const hasBall = s.ball === n;
     if (far < 8) {
       if (hasBall) add({ kind: "shot", n, three: three(s.at[n]) });
@@ -3367,56 +3301,75 @@ if (SITE.origin && SITE.origin.paragraphs) {
   block.append(head, body);
   $("about").appendChild(block);
 }
-// "The story so far", as a git log: newest commit on top, a graph line with a
-// dot per commit, a short hash, (HEAD -> main) on the latest, a commit type
-// and my title as the message, the date, and my text as the body. The
-// commits come in one after another as the log scrolls in.
+// "The story so far": clean iCloud Notes-style glass widget with natural cards
+// in chronological order (2021 -> 2026), keeping the photo preview and game link.
 if (SITE.story && SITE.story.items && SITE.story.items.length) {
-  const block = el("div", "wordwall story");
-  const head = el("div", "wordwall-head reveal");
-  head.append(el("p", "now-label mono", SITE.story.label), el("p", "wordwall-intro", SITE.story.intro || ""));
-  const log = el("div", "gitlog reveal");
-  const prompt = el("p", "gitlog-prompt mono");
-  prompt.append(el("span", "gitlog-path", "~/raywel"), el("span", "gitlog-dollar", " $ "), document.createTextNode("git log --graph"));
-  log.appendChild(prompt);
-  // (a commit's hash: 7 hex characters worked out from its year and title, so
-  // it never changes)
-  const hash = (text) => {
-    let h = 2166136261;
-    for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
-    return h.toString(16).padStart(8, "0").slice(0, 7);
-  };
-  const items = SITE.story.items.slice().reverse();
+  const items = SITE.story.items.slice();
+  const firstYr = items[0]?.year || "2021";
+  const lastYr = items[items.length - 1]?.year || "2026";
+
+  const widget = el("section", "story-widget reveal");
+  widget.setAttribute("aria-label", SITE.story.label || "The story so far");
+
+  const head = el("div", "story-widget-head");
+  const titleWrap = el("div", "story-widget-title-wrap");
+  const icon = el("span", "story-widget-icon");
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="8" y1="13.5" x2="16" y2="13.5"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+  const titles = el("div");
+  titles.append(
+    el("h3", "story-widget-title", SITE.story.label || "The story so far"),
+    el("p", "story-widget-sub", SITE.story.intro || "How I got here.")
+  );
+  titleWrap.append(icon, titles);
+  head.append(titleWrap, el("span", "story-widget-span mono", `${firstYr} – ${lastYr} · ${items.length} notes`));
+
+  const grid = el("div", "story-cards");
   items.forEach((s, i) => {
-    const commit = el("article", "commit");
-    commit.style.setProperty("--d", i);
-    const line = el("p", "commit-line mono");
-    line.append(el("span", "commit-hash", hash(`${s.year}${s.title}`)));
-    if (i === 0) {
-      const refs = el("span", "commit-refs");
-      refs.append("(", el("b", "", "HEAD -> main"), ")");
-      line.appendChild(refs);
-    }
-    if (s.medals) line.appendChild(el("span", "commit-tag", `tag: v${s.year}-gold×${s.medals}`));
-    commit.appendChild(line);
-    const msg = el("p", "commit-msg");
-    msg.append(el("span", "commit-type mono", `${s.type || "feat"}:`), document.createTextNode(` ${s.title}`));
-    commit.appendChild(msg);
+    const isLastOdd = i === items.length - 1 && items.length % 2 === 1;
+    const card = el("article", `story-card${isLastOdd ? " is-wide" : ""}`);
     const when = [s.month, s.year].filter(Boolean).join(" ") + (s.until ? ` – ${s.until}` : "");
-    commit.appendChild(el("p", "commit-date mono", `Date: ${when}`));
-    commit.appendChild(el("p", "commit-body", s.text));
-    // a commit can open one of the gallery photos in the viewer
-    const shot = s.photo ? (SITE.gallery || []).findIndex((g) => g.file === s.photo) : -1;
-    if (shot >= 0) {
-      const open = el("button", "commit-photo mono", "git show --photo");
-      open.type = "button";
-      open.addEventListener("click", () => openShot(shot));
-      commit.appendChild(open);
+
+    const top = el("div", "story-card-top");
+    top.appendChild(el("span", "story-card-date mono", when));
+    if (s.medals) {
+      top.appendChild(el("span", "story-card-badge is-gold mono", `${s.medals}× Gold`));
+    } else if (s.runner || s.type === "wip") {
+      top.appendChild(el("span", "story-card-badge mono", "In progress"));
+    } else if (s.until) {
+      top.appendChild(el("span", "story-card-badge mono", "Ongoing"));
     }
-    log.appendChild(commit);
+
+    card.append(top, el("h4", "story-card-title", s.title), el("p", "story-card-body", s.text));
+
+    const shotIdx = s.photo ? (SITE.gallery || []).findIndex((g) => g.file === s.photo) : -1;
+    if (shotIdx >= 0 || s.runner) {
+      const foot = el("div", "story-card-foot");
+      if (shotIdx >= 0) {
+        const thumbBtn = el("button", "story-card-thumb mono");
+        thumbBtn.type = "button";
+        const img = el("img");
+        img.src = `assets/gallery/${s.photo}-400.webp`;
+        img.alt = s.title;
+        img.loading = "lazy";
+        thumbBtn.append(img, document.createTextNode("View photo"));
+        thumbBtn.addEventListener("click", () => openShot(shotIdx));
+        foot.appendChild(thumbBtn);
+      }
+      if (s.runner) {
+        const playBtn = el("button", "story-card-btn mono", "Play Malolos Rush");
+        playBtn.type = "button";
+        playBtn.addEventListener("click", () => playRush());
+        foot.appendChild(playBtn);
+      }
+      card.appendChild(foot);
+    }
+
+    grid.appendChild(card);
   });
-  block.append(head, log);
-  $("about").appendChild(block);
+
+  widget.append(head, grid);
+  $("about").appendChild(widget);
 }
 
 // ============================================================
@@ -5083,27 +5036,15 @@ document.querySelectorAll(".title.split, .contact-title.split, .channel-name.spl
   letters.forEach((c, k) => c.style.setProperty("--o", ((k - mid) / mid).toFixed(3)));
   addScene(title, 0.25);
 });
-const eyebrows = [...document.querySelectorAll(".eyebrow")];
-eyebrows.forEach((e) => e.classList.add("scramble"));
-
 const revealer = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
     const node = entry.target;
-    if (node.classList.contains("eyebrow")) {
-      // Section numbers ("01 — About") scramble every time their section
-      // comes back on screen, not just the first time
-      if (entry.isIntersecting && !node.dataset.onScreen) {
-        scramble(node, node.getAttribute("aria-label") || node.textContent, 700);
-      }
-      node.dataset.onScreen = entry.isIntersecting ? "1" : "";
-      return;
-    }
     if (!entry.isIntersecting) return;
     node.classList.add("in");
     revealer.unobserve(node);
   });
 }, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
-document.querySelectorAll(".reveal, .shot-reveal, .split, .eyebrow").forEach((n) => revealer.observe(n));
+document.querySelectorAll(".reveal, .shot-reveal, .split").forEach((n) => revealer.observe(n));
 
 // Highlight the nav link for the section on screen. Each link covers its
 // section and any unlisted ones after it (Crafts also covers the hobbies),
@@ -5132,15 +5073,13 @@ if (reduceMotion) {
 }
 
 // ============================================================
-//  Per-frame work: header, hero parallax, preview follow
+//  Per-frame work: header and preview follow
 // ============================================================
 const header = $("header");
 const hero = document.querySelector(".hero");
-const depths = [0.6, 1, 1.4, 0.8, 1.2, 0.5];
 let heroH = hero.offsetHeight;
 let lastY = scrollY;
 let frameY = -1;
-let mouseX = 0, mouseY = 0, easeX = 0, easeY = 0;
 let pointerX = innerWidth / 2, pointerY = innerHeight / 2, previewX = pointerX, previewY = pointerY;
 
 addEventListener("resize", () => {
@@ -5150,8 +5089,6 @@ addEventListener("resize", () => {
 
 if (canHover && !reduceMotion) {
   addEventListener("mousemove", (e) => {
-    mouseX = e.clientX / innerWidth - 0.5;
-    mouseY = e.clientY / innerHeight - 0.5;
     pointerX = e.clientX;
     pointerY = e.clientY;
   }, { passive: true });
@@ -6964,14 +6901,6 @@ function frame() {
   updateMarquee(y);
   if (scrolled) driftGallery();
 
-  const dx = mouseX - easeX;
-  const dy = mouseY - easeY;
-  const drifting = Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005;
-  if (drifting) {
-    easeX += dx * 0.06;
-    easeY += dy * 0.06;
-  }
-
   if (scrolled) {
     // Header hides while scrolling down, comes back when scrolling up
     if (Math.abs(y - lastY) > 4) {
@@ -6981,7 +6910,6 @@ function frame() {
     }
     later(() => {
       header.classList.toggle("solid", y > 10);
-      hero.style.setProperty("--p", Math.min(1, y / (heroH * 0.75)).toFixed(3));
     });
     updateBeliefs();
     updateMeter(y);
@@ -6992,14 +6920,6 @@ function frame() {
   // everything measured: now the changes, all at once
   batching = false;
   pageWrites.splice(0).forEach((fn) => fn());
-
-  if ((scrolled || drifting) && y < heroH * 1.2) {
-    floaterEls.forEach((f, i) => {
-      if (f.classList.contains("dragging")) return;
-      const d = depths[i % depths.length];
-      f.style.transform = `translate3d(${(easeX * d * -46 + (f._dx || 0)).toFixed(1)}px, ${(easeY * d * -46 - y * d * 0.3 + (f._dy || 0)).toFixed(1)}px, 0)`;
-    });
-  }
 
   const px = pointerX - previewX;
   const py = pointerY - previewY;

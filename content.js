@@ -18,10 +18,10 @@ const SITE = {
   portfolio: "https://matimbu.github.io/portfolio/", // shown as a button in the top bar
 
   roles: ["Student", "Builder", "Designer", "Hooper"],
-  statement: "I make things on screen, on paper and on the court.",
+  statement: "I’m a student in Malolos. I build games, play basketball and film my friends.",
   motto: "Focus on what I can control.", // signs off the footer
 
-  // What's new on the site, newest first, shown in a small pill over my name
+  // What's new on the site, newest first, shown in a link under Right now
   // (rolling through them). Someone who's been here before sees only what's
   // new since their last visit; anything older than 30 days never shows.
   // `href` is a spot on the page (#five, #court, #channels...) or a page.
@@ -52,25 +52,20 @@ const SITE = {
     coords: "14.8527° N, 120.8160° E"
   },
 
-  // Small cards floating around your name. `photo` shows a picture instead
-  // of the emoji; `badge` adds a little sticker on the card's corner.
-  // Web-ready pictures live in assets/. (images/ is for your original
-  // photos and never gets published.)
-  // Order = position: 1 top-left (tall), 2 top-right, 3 bottom-left (small
-  // square), 4 bottom-right (wide). Photos face toward the name.
+  // Photo stack. The first print is on top.
   floaters: [
-    { emoji: "🎨", photo: "assets/me-shop.webp", icon: "brush", back: { tag: "CRAFT · 01", place: "Malolos, PH", note: "Custom jacket run — made it my own." } },
-    { emoji: "🎮", photo: "assets/me-cafe.webp", icon: "controller", back: { tag: "OFF CLOCK · 02", place: "Malolos, PH", note: "Between builds, ranked lobbies and coffee." } },
-    { emoji: "📷", photo: "assets/me-camera.webp", icon: "camera", back: { tag: "MOMENTS · 03", place: "Malolos, PH", note: "People change, memories don't." } },
-    { emoji: "🏀", photo: "assets/me-sofa.webp", icon: "ball", back: { tag: "HOOPS · 04", place: "Malolos, PH", note: "Focus on what I can control." } }
+    { emoji: "📷", photo: "assets/me-camera.webp", alt: "Raywel holding a camera", back: { tag: "MOMENTS · 01", place: "Malolos, PH", note: "People change, memories don't." } },
+    { emoji: "🏀", photo: "assets/me-sofa.webp", alt: "Raywel on a graffiti-covered sofa", back: { tag: "HOOPS · 02", place: "Malolos, PH", note: "Focus on what I can control." } },
+    { emoji: "🎨", photo: "assets/me-shop.webp", alt: "Raywel looking at framed artwork", back: { tag: "CRAFT · 03", place: "Malolos, PH", note: "Custom jacket run — made it my own." } },
+    { emoji: "🎮", photo: "assets/me-cafe.webp", alt: "Raywel at a café", back: { tag: "OFF CLOCK · 04", place: "Malolos, PH", note: "Between builds, ranked lobbies and coffee." } }
   ],
 
   marquee: ["C#", "Graphic design", "Basketball", "Valorant", "WinForms", "Photoshop", "Video editing", "Unity", "The Court's Coder"],
 
   about: [
-    "I'm Raywel, also known as Matimbu. On the court, some people call me Yao Ming, The Court's Coder.",
-    "My professional side lives in my [portfolio](https://matimbu.github.io/portfolio/). This page is everything else: the things I make for fun, what I do with my free time, what I believe in, and where to find me online.",
-    "Off the clock, I'm on the court, in a Valorant lobby with the squad, or filming my friends. People change, memories don't, so I keep the moments on camera and cut them into videos."
+    "On the court, some people call me Yao Ming. Others call me The Court’s Coder.",
+    "When I’m off the court, I’m usually in a Valorant lobby with the squad or cutting together footage of my friends. People change, memories don’t. That’s why I keep the camera around.",
+    "For my development work, head to my [portfolio](https://matimbu.github.io/portfolio/)."
   ],
 
   // Word walls in the About section: big words with a small note under
