@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;700&family=Geist+Mono:wght@400;500&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Archivo:ital,wdth,wght@1,125,900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.css">
-  <link rel="stylesheet" href="style.css?v=20261221-1">
+  <link rel="stylesheet" href="style.css?v=20261221-9">
   <script>
     // Old Safari (iOS 15 and older, like an iPhone 7) lacks two CSS features
     // the site uses; legacy.js rewrites the styles for it
@@ -82,60 +82,68 @@
       <div class="marquee-track" id="marquee"></div>
     </div>
 
-    <section class="section" id="about">
-      <p class="eyebrow mono">01 / About</p>
-      <h2 class="title split">My friends call me Matimbu.</h2>
-      <div class="about-grid">
-        <div class="about-text" id="aboutText"></div>
-        <aside class="now reveal">
-          <p class="now-label mono">Right now</p>
-          <ul id="nowList"></ul>
-        </aside>
+    <div class="chapter-layout">
+      <nav class="chapters" id="chapters" aria-label="Chapters"></nav>
+      <div class="chapter-content">
+        <section class="section" id="about">
+          <p class="eyebrow mono">01 / About</p>
+          <h2 class="title split">My friends call me <em>Yao.</em> Others call me <em>Jenduks.</em></h2>
+          <div class="about-grid">
+            <figure class="about-portrait reveal">
+              <img src="assets/about-shop.webp" alt="Raywel sitting outside a shop window filled with vintage objects" loading="lazy" decoding="async">
+            </figure>
+            <div class="about-text" id="aboutText"></div>
+            <aside class="now reveal">
+              <p class="now-label mono">Right now</p>
+              <ul id="nowList"></ul>
+            </aside>
+          </div>
+        </section>
+
+        <section class="section" id="crafts">
+          <p class="eyebrow mono">02 / Projects</p>
+          <h2 class="title split">What I’m making</h2>
+          <ol class="craft-list" id="craftList"></ol>
+          <div class="preview" id="preview" aria-hidden="true"><div class="preview-in" id="previewIn"></div></div>
+        </section>
+
+        <section class="section" id="hobbies">
+          <p class="eyebrow mono">03 / Hobbies</p>
+          <h2 class="title split">When I Log Off</h2>
+          <div class="hobby-grid" id="hobbyGrid"></div>
+        </section>
+
+        <section class="section" id="beliefs">
+          <p class="eyebrow mono">04 / Beliefs</p>
+          <div class="beliefs" id="beliefList"></div>
+        </section>
+
+        <section class="section" id="channels">
+          <p class="eyebrow mono">05 / Videos</p>
+          <h2 class="title split">My videos</h2>
+          <div class="channel-grid" id="channelList"></div>
+        </section>
+
+        <section class="section" id="gallery">
+          <p class="eyebrow mono">06 / Gallery</p>
+          <div class="gallery-head">
+            <h2 class="title split">Moments I Kept</h2>
+            <div class="gallery-modes mono" id="galleryModes" role="group" aria-label="Gallery view mode">
+              <button type="button" class="gm-btn active" data-mode="grid" aria-pressed="true">Grid</button>
+              <button type="button" class="gm-btn" data-mode="contact" aria-pressed="false">35mm Sheet</button>
+            </div>
+          </div>
+          <div class="gallery" id="galleryGrid"></div>
+        </section>
+
+        <section class="section contact" id="connect">
+          <p class="eyebrow mono">07 / Contact</p>
+          <h2 class="contact-title split">Let's <em>talk.</em></h2>
+          <p class="contact-line reveal">Want to collab, talk basketball, or just say hi? Pick whichever is easiest.</p>
+          <div class="link-list" id="linkList"></div>
+        </section>
       </div>
-    </section>
-
-    <section class="section" id="crafts">
-      <p class="eyebrow mono">02 / Projects</p>
-      <h2 class="title split">What I’m making</h2>
-      <ol class="craft-list" id="craftList"></ol>
-      <div class="preview" id="preview" aria-hidden="true"><div class="preview-in" id="previewIn"></div></div>
-    </section>
-
-    <section class="section" id="hobbies">
-      <p class="eyebrow mono">03 / Hobbies</p>
-      <h2 class="title split">When I Log Off</h2>
-      <div class="hobby-grid" id="hobbyGrid"></div>
-    </section>
-
-    <section class="section" id="beliefs">
-      <p class="eyebrow mono">04 / Beliefs</p>
-      <div class="beliefs" id="beliefList"></div>
-    </section>
-
-    <section class="section" id="channels">
-      <p class="eyebrow mono">05 / Videos</p>
-      <h2 class="title split">My videos</h2>
-      <div class="channel-grid" id="channelList"></div>
-    </section>
-
-    <section class="section" id="gallery">
-      <p class="eyebrow mono">06 / Gallery</p>
-      <div class="gallery-head">
-        <h2 class="title split">Moments I Kept</h2>
-        <div class="gallery-modes mono" id="galleryModes" role="group" aria-label="Gallery view mode">
-          <button type="button" class="gm-btn active" data-mode="grid" aria-pressed="true">Grid</button>
-          <button type="button" class="gm-btn" data-mode="contact" aria-pressed="false">35mm Sheet</button>
-        </div>
-      </div>
-      <div class="gallery" id="galleryGrid"></div>
-    </section>
-
-    <section class="section contact" id="connect">
-      <p class="eyebrow mono">07 / Contact</p>
-      <h2 class="contact-title split">Let's <em>talk.</em></h2>
-      <p class="contact-line reveal">Want to collab, talk basketball, or just say hi? Pick whichever is easiest.</p>
-      <div class="link-list" id="linkList"></div>
-    </section>
+    </div>
   </main>
 
   <dialog class="lightbox" id="lightbox" aria-label="Photo viewer">
@@ -186,17 +194,21 @@
     </div>
   </section>
 
+  <div class="signoff" id="signoff" hidden>
+    <p class="closing-quote" id="closingQuote"></p>
+    <p class="closing-motto" id="closingMotto"></p>
+  </div>
+
   <footer class="footer mono">
     <span>© <span id="year"></span> <span id="footName"></span></span>
-    <span class="foot-motto" id="footMotto"></span>
     <span id="footClock"></span>
     <a href="#top">Back to top ↑</a>
   </footer>
 
   <!-- Bump ?v= on the three files below whenever they change, so visitors skip the cached copies -->
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js"></script>
-  <script src="content.js?v=20261221-1"></script>
-  <script src="main.js?v=20261221-1"></script>
+  <script src="content.js?v=20261221-7"></script>
+  <script src="main.js?v=20261221-13"></script>
   <!-- Visitor stats: GoatCounter (no cookies). Dashboard: https://matimbu.goatcounter.com
        Open the site once with #toggle-goatcounter at the end of the address to stop
        counting your own visits in that browser. It never counts localhost. -->

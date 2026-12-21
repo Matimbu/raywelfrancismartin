@@ -2,13 +2,13 @@
 
 [Visit the site](https://matimbu.github.io/raywelfrancismartin/) · [Watch my videos](https://matimbu.github.io/raywelfrancismartin/watch/) · [Developer portfolio](https://matimbu.github.io/portfolio/)
 
-I’m Raywel, a student in Malolos. My friends call me Matimbu. I build games, play basketball and film my friends. This is where I keep the things we make and the moments I want to remember.
+I’m Raywel, a student in Malolos. My friends call me Yao. Others call me Jenduks. I build games, play basketball and film my friends. This is where I keep the things we make and the moments I want to remember.
 
-![Light homepage with Raywel’s name beside a stack of four prints, starting with his camera portrait](assets/readme/cover.jpg)
+![Light homepage with Raywel’s name beside a stack of six prints, starting with his window selfie](assets/readme/cover.jpg)
 
 ## The new homepage
 
-Use the arrows to browse the four prints. Tap a photo to read the note on the back, or focus it and press Enter or Space. On desktop you can drag the top print around. **Reset photos** puts it back.
+Use the arrows to browse the six prints. Tap a photo to read the note on the back, or focus it and press Enter or Space. Drag any visible print with a mouse or finger. The arrows bring a print forward without moving the others. **Reset photos** gathers them all back into the stack.
 
 The site opens in light mode and remembers your theme choice. The speaker button controls sound effects. Recent updates now appear under **Right now** in About.
 

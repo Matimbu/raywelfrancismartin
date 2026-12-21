@@ -108,7 +108,17 @@ document.addEventListener("click", (e) => {
 //  dissolve as they scroll away. Each scene gets --in and --out (0 to 1)
 //  and its CSS decides what gathering and dissolving look like.
 // ============================================================
-const scenes = [];
+const scenes = new Set();
+const sceneWatcher = new IntersectionObserver((entries) => {
+  for (const {target, isIntersecting} of entries) {
+    if (isIntersecting) scenes.add(target);
+    else {
+      scenes.delete(target);
+      target.classList.remove("landed");
+    }
+  }
+  updateScenes();
+}, { rootMargin: "25% 0px" });
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -126,7 +136,7 @@ function addScene(node, leave = 0.1) {
   if (reduceMotion) return;
   node.classList.add("gather");
   node.dataset.leave = leave;
-  scenes.push(node);
+  sceneWatcher.observe(node);
 }
 
 function updateScenes() {
@@ -136,7 +146,7 @@ function updateScenes() {
     // "landed" once it's fully in; cleared once it's off screen (however far),
     // so whatever is keyed to it (medals, a photo thumb) plays again next time
     const onScreen = r.bottom > 0 && r.top < vh;
-    if (!onScreen) later(() => n.classList.toggle("landed", false));
+    if (!onScreen && n.classList.contains("landed")) later(() => n.classList.remove("landed"));
     if (r.bottom < -vh * 0.25 || r.top > vh * 1.25) return;
     const edge = vh * n.dataset.leave;
     const enter = smooth(clamp01((vh - r.top) / (vh * 0.4)));
@@ -146,7 +156,7 @@ function updateScenes() {
       n.style.setProperty("--in", enter.toFixed(3));
       n.style.setProperty("--out", leave.toFixed(3));
       n.style.setProperty("--fill", fill.toFixed(3));
-      if (onScreen && enter >= 1) n.classList.toggle("landed", true);
+      if (onScreen && enter >= 1 && !n.classList.contains("landed")) n.classList.add("landed");
     });
   });
 }
@@ -350,8 +360,6 @@ function staggerWords(node) {
 // ============================================================
 $("brand").textContent = SITE.initials;
 $("footName").textContent = SITE.fullName;
-if (SITE.motto) splitWords($("footMotto"), SITE.motto); // lights up at the very bottom
-else $("footMotto").remove();
 // The footer year rolls up from the story's first year as the footer arrives
 const thisYear = String(new Date().getFullYear());
 const sinceYear = String(SITE.story?.items?.[0]?.year || "");
@@ -569,7 +577,7 @@ $("statement").textContent = SITE.statement;
 
 $("place").textContent = SITE.place.name + ", " + SITE.place.note;
 
-// Floating cards: draggable with gentle momentum, and clickable to flip over
+// Floating cards: independently draggable, and clickable to flip over
 // like a physical print with a mono stamp on the back.
 
 const floaterReset = el("button", "floater-reset mono", "Reset photos ↺");
@@ -578,8 +586,9 @@ floaterReset.hidden = true;
 $("top").appendChild(floaterReset);
 
 function syncFloaterReset() {
-  const moved = floaterEls.some((c) => c.classList.contains("flipped") || Math.abs(c._dx || 0) > 2 || Math.abs(c._dy || 0) > 2);
-  floaterReset.hidden = !moved;
+  const spread = floaterEls.some(c => c._dx || c._dy);
+  document.querySelector(".album").classList.toggle("spread", spread);
+  floaterReset.hidden = !spread && !floaterEls.some(c => c.classList.contains("flipped"));
 }
 
 const floaterEls = SITE.floaters.map((f, i) => {
@@ -590,26 +599,25 @@ const floaterEls = SITE.floaters.map((f, i) => {
   card.setAttribute("aria-label", `${f.alt || "Photo"}. Flip photo`);
   card._dx = 0;
   card._dy = 0;
-  card._vx = 0;
-  card._vy = 0;
   const inner = el("div", "floater-in");
   const front = el("div", "floater-face floater-front");
   if (f.photo) {
     const img = el("img");
     img.src = f.photo;
+    if (f.position) img.style.objectPosition = f.position;
     img.alt = "";
     img.draggable = false;
-    img.onerror = () => img.replaceWith(el("span", "", f.emoji));
+    img.onerror = () => img.replaceWith(el("span", "", f.emoji || f.alt));
     front.appendChild(img);
   } else {
-    front.appendChild(el("span", "", f.emoji));
+    front.appendChild(el("span", "", f.emoji || f.alt));
   }
   const back = el("div", "floater-face floater-back mono");
   const meta = f.back || { tag: `PRINT · 0${i + 1}`, place: SITE.place.name, note: SITE.statement };
   back.append(
     el("span", "fb-tag", meta.tag),
     el("span", "fb-note", meta.note),
-    el("span", "fb-place", meta.place)
+    el("span", "fb-place", meta.place || "Print " + String(i + 1).padStart(2, "0"))
   );
   inner.append(front, back);
   card.appendChild(inner);
@@ -627,111 +635,161 @@ const floaterEls = SITE.floaters.map((f, i) => {
       flipCard();
     }
   });
-  let down = false;
-  let moved = false;
-  let sx = 0, sy = 0, ox = 0, oy = 0, lx = 0, ly = 0, lt = 0;
-  let glide = 0;
-  const clampOffset = () => {
-    const maxX = Math.max(120, innerWidth * 0.42);
-    const maxY = Math.max(100, (heroH || innerHeight) * 0.36);
-    card._dx = Math.max(-maxX, Math.min(maxX, card._dx));
-    card._dy = Math.max(-maxY, Math.min(maxY, card._dy));
-  };
-  const applyPos = () => {
+  // Use the print’s original position as the drag origin. Keep a grabbable
+  // area inside the cover even after rotating a phone or resizing a window.
+  let drag = null;
+  function placePrint(x, y) {
+    const bounds = $("top").getBoundingClientRect();
+    const frame = card.getBoundingClientRect();
+    const left = frame.left - card._dx;
+    const top = frame.top - card._dy;
+    const grip = Math.min(84, frame.width / 2);
+    card._dx = Math.max(bounds.left + grip - frame.width, Math.min(bounds.right - grip, left + x)) - left;
+    card._dy = Math.max(bounds.top + $("header").offsetHeight + grip - frame.height,
+      Math.min(bounds.bottom - grip, top + y)) - top;
     card.style.transform = `translate3d(${card._dx}px, ${card._dy}px, 0)`;
+  }
+  let shuffle = null;
+  card._shuffle = (direction, incoming, stacked) => {
+    if (reduceMotion || !card.animate || drag || returning) return;
+    const style = getComputedStyle(card);
+    const start = { translate: style.translate, rotate: style.rotate, scale: style.scale, opacity: style.opacity };
+    shuffle?.cancel();
+    const rest = { translate: "0px 0px", rotate: "0deg", scale: 1, opacity: 1 };
+    const settle = "cubic-bezier(.2,.8,.25,1)";
+    // Separate motion properties leave the drag offset and flip transform intact.
+    const frames = incoming ? [
+      { translate: direction * (stacked ? 19 : 2) + "% 2%", rotate: direction * (stacked ? 7 : 2) + "deg",
+        scale: .96, opacity: stacked ? 0 : 1, easing: "ease-out" },
+      { offset: .24, translate: direction * (stacked ? 9 : 1) + "% -2%", rotate: direction * 3 + "deg",
+        scale: 1.025, opacity: 1, easing: settle },
+      { offset: .72, translate: -direction * .8 + "% 0px", rotate: -direction * .45 + "deg", scale: 1.002, easing: "ease-in-out" },
+      rest
+    ] : [
+      { ...start, easing: settle },
+      { offset: .38, translate: -direction * (stacked ? 12 : 1) + "% 1%", rotate: -direction * 3 + "deg", scale: .96, opacity: 1, easing: settle },
+      rest
+    ];
+    shuffle = card.animate(frames, { duration: incoming ? 560 : 490 });
   };
-  card._stop = () => cancelAnimationFrame(glide);
-  card._applyPos = applyPos;
-  card.addEventListener("pointerdown", (e) => {
-    if (e.button > 0) return;
-    cancelAnimationFrame(glide);
-    down = true;
-    moved = false;
-    sx = lx = e.clientX;
-    sy = ly = e.clientY;
-    ox = card._dx;
-    oy = card._dy;
-    lt = performance.now();
-    card._vx = card._vy = 0;
+  let returning = null;
+  function catchPrint() {
+    if (shuffle) {
+      const before = card.getBoundingClientRect();
+      shuffle.cancel();
+      shuffle = null;
+      if (!returning) {
+        const after = card.getBoundingClientRect();
+        card._dx += before.left - after.left + (before.width - after.width) / 2;
+        card._dy += before.top - after.top + (before.height - after.height) / 2;
+        card.style.transform = `translate3d(${card._dx}px, ${card._dy}px, 0)`;
+      }
+    }
+    if (!returning) return;
+    // Resume dragging from the visible position, including during the stagger.
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(card).transform);
+    card._dx = matrix.m41;
+    card._dy = matrix.m42;
+    card.style.transform = matrix.toString();
+    returning.cancel();
+    returning = null;
+  }
+  card._reset = () => {
+    catchPrint();
+    const x = card._dx, y = card._dy;
+    drag = null;
+    card.classList.remove("dragging", "flipped");
+    card.setAttribute("aria-pressed", "false");
+    card.setAttribute("aria-label", (f.alt || "Photo") + ". Flip photo");
+    card._dx = card._dy = 0;
+    card.style.transform = "";
+    if ((!x && !y) || reduceMotion || !card.animate) return;
 
+    // A damped spring with a short, gentle overshoot. Animate only the
+    // outer translation so a flipped print can turn face up independently.
+    const frames = Array.from({ length: 41 }, (_, n) => {
+      const t = n / 40;
+      const remaining = n === 40 ? 0 : Math.exp(-7 * t) * (Math.cos(6 * t) + 7 / 6 * Math.sin(6 * t));
+      return { transform: `translate3d(${x * remaining}px, ${y * remaining}px, 0)` };
+    });
+    const motion = card.animate(frames, {
+      duration: 600 + Math.min(125, Math.hypot(x, y) / 4.4),
+      delay: Math.min(i, 5) * 14,
+      fill: "backwards"
+    });
+    returning = motion;
+    motion.onfinish = () => { if (returning === motion) returning = null; };
+  };
+  card.addEventListener("focus", () => selectPrint(i));
+  card.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || drag) return;
+    catchPrint();
+    selectPrint(i);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: card._dx, dy: card._dy, moved: false };
     card.setPointerCapture(e.pointerId);
   });
   card.addEventListener("pointermove", (e) => {
-    if (!down || e.pointerType === "touch") return;
-    const dx = e.clientX - sx;
-    const dy = e.clientY - sy;
-    if (!moved && Math.hypot(dx, dy) > 6) {
-      moved = true;
-      card.classList.add("dragging");
-    }
-    if (!moved) return;
-    const now = performance.now();
-    const dt = Math.max(8, now - lt);
-    card._vx = ((e.clientX - lx) / dt) * 16;
-    card._vy = ((e.clientY - ly) / dt) * 16;
-    lx = e.clientX;
-    ly = e.clientY;
-    lt = now;
-    card._dx = ox + dx;
-    card._dy = oy + dy;
-    clampOffset();
-    applyPos();
+    if (drag?.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) <= 6) return;
+    drag.moved = true;
+    card.classList.add("dragging");
+    placePrint(drag.dx + dx, drag.dy + dy);
   });
-  const endDrag = (e) => {
-    if (!down) return;
-    down = false;
+  function endDrag(e) {
+    if (drag?.id !== e.pointerId) return;
+    const tap = !drag.moved && e.type === "pointerup";
+    drag = null;
     card.classList.remove("dragging");
-    try { card.releasePointerCapture(e.pointerId); } catch (err) {}
-    if (e.type === "pointercancel") { syncFloaterReset(); return; }
-    if (!moved) {
-      flipCard();
-      return;
-    }
+    if (tap) flipCard();
     syncFloaterReset();
-    if (reduceMotion) return;
-    const coast = () => {
-      card._vx *= 0.89;
-      card._vy *= 0.89;
-      card._dx += card._vx;
-      card._dy += card._vy;
-      clampOffset();
-      applyPos();
-      if (Math.abs(card._vx) > 0.25 || Math.abs(card._vy) > 0.25) glide = requestAnimationFrame(coast);
-    };
-    glide = requestAnimationFrame(coast);
-  };
+  }
   card.addEventListener("pointerup", endDrag);
   card.addEventListener("pointercancel", endDrag);
+  card.addEventListener("lostpointercapture", endDrag);
+  window.addEventListener("resize", () => {
+    if (card._dx || card._dy) placePrint(card._dx, card._dy);
+  });
   $("floaters").appendChild(card);
   return card;
 });
 
 let printIndex = 0;
-function showPrint(step = 0) {
+const printOrder = floaterEls.slice();
+function selectPrint(index) {
   const count = floaterEls.length;
-  document.querySelector(".album").hidden = !count;
   if (!count) return;
-  printIndex = (printIndex + step + count) % count;
-  floaterEls.forEach((card, i) => {
-    const depth = (i - printIndex + count) % count;
-    card._stop();
-    card.classList.remove("flipped", "dragging");
-    card.setAttribute("aria-pressed", "false");
-    card.setAttribute("aria-label", (SITE.floaters[i].alt || "Photo") + ". Flip photo");
-    card._dx = card._dy = 0;
-    card._applyPos();
-    card.dataset.depth = depth;
-    card.style.zIndex = count - depth;
-    card.tabIndex = depth ? -1 : 0;
-    card.setAttribute("aria-hidden", String(depth > 0));
-  });
+  printIndex = (index + count) % count;
+  const selected = floaterEls[printIndex];
+  printOrder.splice(printOrder.indexOf(selected), 1);
+  printOrder.unshift(selected);
+  printOrder.forEach((card, depth) => { card.style.zIndex = count - depth; });
   $("printNumber").textContent = `${String(printIndex + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}`;
+}
+function resetPrints() {
+  printOrder.splice(0, printOrder.length, ...floaterEls);
+  floaterEls.forEach((card, index) => {
+    card.dataset.depth = index;
+    card._reset();
+  });
+  selectPrint(0);
   syncFloaterReset();
 }
-$("prevPrint").addEventListener("click", () => showPrint(-1));
-$("nextPrint").addEventListener("click", () => showPrint(1));
-floaterReset.addEventListener("click", () => showPrint());
-showPrint();
+document.querySelector(".album").hidden = !floaterEls.length;
+function browsePrint(direction) {
+  if (floaterEls.length < 2) return;
+  const previous = floaterEls[printIndex];
+  selectPrint(printIndex + direction);
+  const next = floaterEls[printIndex];
+  const stacked = Math.hypot(previous._dx - next._dx, previous._dy - next._dy) < next.offsetWidth * .45;
+  previous._shuffle(direction, false, stacked);
+  next._shuffle(direction, true, stacked);
+}
+$("prevPrint").addEventListener("click", () => browsePrint(-1));
+$("nextPrint").addEventListener("click", () => browsePrint(1));
+floaterReset.addEventListener("click", resetPrints);
+resetPrints();
 
 // Marquee (content doubled so the loop is seamless)
 const track = $("marquee");
@@ -3496,8 +3554,58 @@ addEventListener("hashchange", () => {
   else if (location.hash.startsWith("#play=")) openPlay();
 });
 
+// Promote the playable project while keeping the ordinary list on smaller screens.
+
 SITE.crafts.forEach((craft, i) => {
-  const li = el("li", "craft reveal");
+  if (craft.game) {
+    const feature = el("button", "rush-feature reveal");
+    feature.type = "button";
+    feature.setAttribute("aria-label", "Play " + craft.title);
+    const copy = el("span", "rush-copy");
+    copy.append(
+      el("span", "mono", "Unity capstone · " + craft.year),
+      el("strong", "", craft.title),
+      el("span", "rush-summary", "Race through Malolos at sunset. Dodge the jeepneys and make it to Casa Real."),
+      el("span", "rush-action", "Play the demo  →")
+    );
+    const frame = el("img");
+    frame.src = "assets/rush-preview.webp";
+    frame.alt = "";
+    frame.loading = "lazy";
+    const media = el("span", "rush-feature-media");
+    media.appendChild(frame);
+    feature.append(copy, media);
+    if (canHover && !reduceMotion) {
+      let video;
+      const pause = () => {
+        media.classList.remove("playing");
+        video?.pause();
+      };
+      feature.addEventListener("pointerenter", () => {
+        if (innerWidth < 1024) return;
+        if (!video) {
+          video = el("video");
+          video.muted = true;
+          video.playsInline = true;
+          video.loop = true;
+          video.setAttribute("aria-hidden", "true");
+          video.src = "assets/rush-preview.webm";
+          video.addEventListener("playing", () => {
+            if (feature.matches(":hover")) media.classList.add("playing");
+            else pause();
+          });
+          media.appendChild(video);
+        }
+        video.play().catch(() => {});
+      });
+      feature.addEventListener("pointerleave", pause);
+      feature.addEventListener("click", pause);
+      new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) pause(); }).observe(feature);
+    }
+    feature.addEventListener("click", playRush);
+    $("craftList").before(feature);
+  }
+  const li = el("li", craft.game ? "craft reveal game-listing" : "craft reveal");
   li.style.setProperty("--d", i);
   if (isTodo(craft.title, craft.year)) li.classList.add("todo");
 
@@ -4419,6 +4527,13 @@ gallery.forEach((p, i) => {
     phone.sizes = p.wide ? "100vw" : "50vw";
     picture.appendChild(phone);
   }
+  if (!p.cover && i === 0) {
+    const lead = el("source");
+    lead.media = "(min-width: 1024px)";
+    lead.srcset = `${shotSrc(p, 800)} 800w, ${shotSrc(p, 1600)} 1600w`;
+    lead.sizes = "(max-width: 1366px) 60vw, 810px";
+    picture.appendChild(lead);
+  }
   picture.appendChild(img);
   if (!p.cover) {
     img.srcset = `${shotSrc(p, 400)} 400w, ${shotSrc(p, 800)} 800w`;
@@ -4466,8 +4581,14 @@ gallery.forEach((p, i) => {
   const grid = $("galleryGrid");
   if (!modes || !grid) return;
   const btns = [...modes.querySelectorAll(".gm-btn")];
+  const loupe = canHover ? el("div", "cs-loupe") : null;
+  let viewFade;
+  const hideLoupe = () => loupe?.classList.remove("on");
   const applyMode = (mode, silent) => {
     const isSheet = mode === "contact";
+    if (grid.classList.contains("contact-sheet") === isSheet) return;
+    hideLoupe();
+    viewFade?.cancel();
     grid.classList.toggle("contact-sheet", isSheet);
     btns.forEach((b) => {
       const on = b.dataset.mode === mode;
@@ -4475,7 +4596,13 @@ gallery.forEach((p, i) => {
       b.setAttribute("aria-pressed", String(on));
     });
     try { sessionStorage.setItem("galleryMode", mode); } catch (e) {}
-    if (!silent) tactileSound(isSheet ? "shutter" : "toggle");
+    if (!silent) {
+      tactileSound(isSheet ? "shutter" : "toggle");
+      // Let the new layout settle in without dragging tiles across other frames.
+      if (!reduceMotion && innerWidth >= 1024 && grid.animate) {
+        viewFade = grid.animate([{ opacity: .68 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
+      }
+    }
     staggerGallery();
   };
   btns.forEach((b) => b.addEventListener("click", () => applyMode(b.dataset.mode, false)));
@@ -4484,43 +4611,60 @@ gallery.forEach((p, i) => {
     if (saved === "contact") applyMode("contact", true);
   } catch (e) {}
 
-  if (!canHover) return;
-  const loupe = el("div", "cs-loupe");
+  if (!loupe) return;
   loupe.setAttribute("aria-hidden", "true");
   document.body.appendChild(loupe);
-  let activeTile = null;
+  let activeSource = "";
   grid.addEventListener("pointermove", (e) => {
-    if (!grid.classList.contains("contact-sheet")) { loupe.classList.remove("on"); return; }
-    const tile = e.target.closest(".shot:not(.shot-more)");
-    if (!tile) { loupe.classList.remove("on"); activeTile = null; return; }
-    const img = tile.querySelector("img");
-    if (!img) return;
+    if (e.pointerType === "touch" || !grid.classList.contains("contact-sheet")) return hideLoupe();
+    const img = e.target.closest(".shot:not(.shot-more)")?.querySelector("img");
+    if (!img?.naturalWidth) return hideLoupe();
     const rect = img.getBoundingClientRect();
-    const rx = (e.clientX - rect.left) / rect.width;
-    const ry = (e.clientY - rect.top) / rect.height;
-    if (rx < 0 || rx > 1 || ry < 0 || ry > 1) { loupe.classList.remove("on"); return; }
-    if (activeTile !== tile) {
-      activeTile = tile;
-      loupe.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+    const scale = img.closest(".shot").classList.contains("contain") ? Math.min : Math.max;
+    const fit = scale(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
+    const width = img.naturalWidth * fit;
+    const height = img.naturalHeight * fit;
+    const px = e.clientX - rect.left - (rect.width - width) / 2;
+    const py = e.clientY - rect.top - (rect.height - height) / 2;
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom
+        || px < 0 || py < 0 || px > width || py > height) return hideLoupe();
+    if (activeSource !== img.currentSrc) {
+      activeSource = img.currentSrc;
+      loupe.style.backgroundImage = `url("${activeSource}")`;
     }
     const zoom = 1.9;
-    loupe.style.backgroundSize = `${(rect.width * zoom).toFixed(0)}px ${(rect.height * zoom).toFixed(0)}px`;
-    loupe.style.backgroundPosition = `${(rx * 100).toFixed(1)}% ${(ry * 100).toFixed(1)}%`;
-    loupe.style.transform = `translate3d(${(e.clientX - 64).toFixed(1)}px, ${(e.clientY - 64).toFixed(1)}px, 0)`;
+    const center = loupe.clientWidth / 2;
+    loupe.style.backgroundSize = `${width * zoom}px ${height * zoom}px`;
+    loupe.style.backgroundPosition = `${center - px * zoom}px ${center - py * zoom}px`;
+    loupe.style.transform = `translate3d(${e.clientX - loupe.offsetWidth / 2}px, ${e.clientY - loupe.offsetHeight / 2}px, 0)`;
     loupe.classList.add("on");
   });
-  grid.addEventListener("pointerleave", () => { loupe.classList.remove("on"); activeTile = null; });
+  grid.addEventListener("pointerleave", hideLoupe);
+  grid.addEventListener("click", hideLoupe);
+  addEventListener("scroll", hideLoupe, { passive: true });
+  addEventListener("resize", hideLoupe);
 })();
 
 // The last tile points to Instagram for the rest
 const instagram = SITE.links.find((l) => l.label === "Instagram" && l.url);
 if (gallery.length && instagram) {
   const more = el("a", "shot shot-more shot-reveal");
+  more.setAttribute("aria-label", `More on Instagram: ${instagram.value}`);
+  const profile = el("span", "instagram-profile");
+  profile.setAttribute("aria-hidden", "true");
+  const avatar = el("img", "instagram-avatar");
+  avatar.src = "assets/me-window.webp";
+  avatar.alt = "";
+  avatar.loading = "lazy";
+  const identity = el("span", "instagram-identity");
+  identity.append(el("strong", "", instagram.value.replace(/^@/, "")), el("span", "", SITE.fullName));
+  profile.append(avatar, identity);
   linkify(more, instagram.url);
   more.append(
     el("span", "mono shot-more-label", "More on Instagram"),
     el("span", "shot-more-handle", instagram.value),
-    el("span", "shot-more-arrow", "↗")
+    el("span", "shot-more-arrow", "↗"),
+    profile
   );
   // Size this tile so the grid always ends on a full row: 3 columns on
   // desktop, 2 on phones, where wide photos take a whole row
@@ -5022,12 +5166,10 @@ if (SITE.facts && SITE.facts.length) {
   });
   $("hobbyGrid").after(block);
 }
-// The giant line that closes the page (like Lando Norris's site ends on
-// "Always bringing the fight."): my motto, loud, right over the footer
-if (SITE.closingLine) {
-  const big = el("p", "motto-big reveal", SITE.closingLine);
-  document.querySelector("footer").before(big);
-}
+// Keep the closing lines together and leave the footer for site details.
+$("closingQuote").textContent = SITE.closingLine || "";
+$("closingMotto").textContent = SITE.motto || "";
+$("signoff").hidden = !SITE.closingLine && !SITE.motto;
 // Section titles: the letters drift in from both sides, meet as the title
 // reaches the middle of the screen, and dissolve upward as it leaves
 document.querySelectorAll(".title.split, .contact-title.split, .channel-name.split").forEach((title) => {
@@ -5046,25 +5188,41 @@ const revealer = new IntersectionObserver((entries) => {
 }, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
 document.querySelectorAll(".reveal, .shot-reveal, .split").forEach((n) => revealer.observe(n));
 
-// Highlight the nav link for the section on screen. Each link covers its
-// section and any unlisted ones after it (Crafts also covers the hobbies),
-// and a thin line under it fills as you read through that stretch.
-const navLinks = [...document.querySelectorAll(".nav a")];
-const navSections = navLinks
-  .map((a) => ({ a, section: document.querySelector(a.getAttribute("href")) }))
-  .filter((n) => n.section);
+// Use the same section positions for the header and the desktop chapter index.
+const chapters = $("chapters");
+const navSections = [...document.querySelectorAll("main > section[id], .chapter-content > section[id]")]
+  .filter(section => !section.hidden && section.style.display !== "none")
+  .map(section => {
+    const href = "#" + section.id;
+    const link = document.querySelector(`.nav a[href="${href}"]`);
+    const label = section.querySelector(".eyebrow")?.textContent.split("/").pop().trim();
+    const chapter = el("a", "", label || "Intro");
+    chapter.href = href;
+    chapters.appendChild(chapter);
+    return { section, link, chapter };
+  });
+chapters.style.setProperty("--chapter-count", navSections.length);
+let currentChapter = -1;
 function updateNav(y) {
   const mid = y + innerHeight / 2;
-  const tops = navSections.map((n) => n.section.getBoundingClientRect().top + y);
+  const tops = navSections.map(n => n.section.getBoundingClientRect().top + y);
   let k = 0;
   tops.forEach((t, i) => { if (t <= mid) k = i; });
-  const pageEnd = document.documentElement.scrollHeight - innerHeight / 2;
-  const end = Math.min(k + 1 < tops.length ? tops[k + 1] : pageEnd, pageEnd);
+  const end = Math.min(tops[k + 1] ?? Infinity, document.documentElement.scrollHeight - innerHeight / 2);
   const read = clamp01((mid - tops[k]) / Math.max(1, end - tops[k]));
-  later(() => navSections.forEach((n, i) => {
-    n.a.classList.toggle("active", i === k);
-    n.a.style.setProperty("--read", i === k ? read.toFixed(3) : "0");
-  }));
+  later(() => {
+    if (currentChapter !== k) {
+      currentChapter = k;
+      chapters.classList.toggle("visible", k > 0);
+      chapters.style.setProperty("--chapter", k);
+      navSections.forEach(({chapter, link}, i) => {
+        if (i === k) chapter.setAttribute("aria-current", "location");
+        else chapter.removeAttribute("aria-current");
+        link?.classList.toggle("active", i === k);
+      });
+    }
+    navSections[k].link?.style.setProperty("--read", read.toFixed(3));
+  });
 }
 if (reduceMotion) {
   // No per-frame loop with reduced motion: highlight on scroll instead
@@ -5108,8 +5266,6 @@ document.body.classList.add("has-meter");
 document.querySelector('.footer a[href="#top"]')?.remove();
 const meterFill = meter.querySelector(".shot-meter-fill");
 const meterPct = meter.querySelector(".shot-meter-pct");
-const mottoWords = [...document.querySelectorAll("#footMotto .fw")];
-const footer = document.querySelector(".footer");
 let meterIdle = null;
 const METER_LEN = 2 * Math.PI * 19;
 meterFill.style.strokeDasharray = METER_LEN.toFixed(2);
@@ -5121,14 +5277,8 @@ const narrowScreen = matchMedia("(max-width: 960px)");
 function updateMeter(y) {
   const max = document.documentElement.scrollHeight - innerHeight;
   const p = max > 0 ? Math.min(1, y / max) : 0;
-  // as the footer slides into view, its motto lights up word by word
-  const f = !reduceMotion && mottoWords.length ? footer.getBoundingClientRect() : null;
   later(() => {
     meterFill.style.strokeDashoffset = (METER_LEN * (1 - p)).toFixed(2);
-    if (f) {
-      const lit = Math.round(clamp01((innerHeight - f.top) / f.height) * mottoWords.length);
-      mottoWords.forEach((w, i) => w.classList.toggle("lit", i < lit));
-    }
     // while you scroll, the ring shows how far down you are instead of the arrow
     meterPct.textContent = `${Math.round(p * 100)}%`;
     meter.classList.add("scrolling");
@@ -6875,6 +7025,9 @@ function updateMarquee(y) {
 // which gives the grid a little depth
 const driftTiles = reduceMotion ? [] : [...document.querySelectorAll("#galleryGrid .shot:not(.contain):not(.shot-more) img")];
 function driftGallery() {
+  const grid = $("galleryGrid");
+  const bounds = grid.getBoundingClientRect();
+  if (grid.classList.contains("contact-sheet") || bounds.top >= innerHeight || bounds.bottom <= 0) return;
   const vh = innerHeight;
   driftTiles.forEach((img) => {
     const r = img.parentElement.getBoundingClientRect();
@@ -7055,30 +7208,4 @@ setupUltButton();
   addEventListener("resize", () => hovering || rest());
   set((x = activeX() ?? 0));
   rest();
-})();
-
-// Section snap: when the scroll comes to rest near the start of a section
-// (within a quarter of the screen), the page glides the rest of the way and
-// settles on it, so each chapter lands cleanly. Long sections stay free to
-// read; it never jumps a whole section. Computers (with Lenis) only; phones
-// get the same with CSS (scroll-snap, see style.css).
-(() => {
-  if (!lenis || reduceMotion) return;
-  const stops = () => [...document.querySelectorAll("main > section")].map((s) => s.getBoundingClientRect().top + scrollY - 60);
-  let rest = 0;
-  let snapping = false;
-  lenis.on("scroll", () => {
-    if (snapping) return;
-    clearTimeout(rest);
-    rest = setTimeout(() => {
-      if (document.documentElement.classList.contains("held") || document.querySelector("dialog[open]")) return;
-      const y = scrollY;
-      const near = stops().reduce((best, s) => (Math.abs(s - y) < Math.abs(best - y) ? s : best), -1e9);
-      const gap = near - y;
-      if (Math.abs(gap) < 3 || Math.abs(gap) > innerHeight * 0.25) return;
-      snapping = true;
-      lenis.scrollTo(near, { duration: 0.7, easing: (t) => 1 - Math.pow(1 - t, 3), onComplete: () => (snapping = false) });
-      setTimeout(() => (snapping = false), 900);
-    }, 160);
-  });
 })();

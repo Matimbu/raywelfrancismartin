@@ -54,16 +54,18 @@ const SITE = {
 
   // Photo stack. The first print is on top.
   floaters: [
-    { emoji: "📷", photo: "assets/me-camera.webp", alt: "Raywel holding a camera", back: { tag: "MOMENTS · 01", place: "Malolos, PH", note: "People change, memories don't." } },
-    { emoji: "🏀", photo: "assets/me-sofa.webp", alt: "Raywel on a graffiti-covered sofa", back: { tag: "HOOPS · 02", place: "Malolos, PH", note: "Focus on what I can control." } },
-    { emoji: "🎨", photo: "assets/me-shop.webp", alt: "Raywel looking at framed artwork", back: { tag: "CRAFT · 03", place: "Malolos, PH", note: "Custom jacket run — made it my own." } },
-    { emoji: "🎮", photo: "assets/me-cafe.webp", alt: "Raywel at a café", back: { tag: "OFF CLOCK · 04", place: "Malolos, PH", note: "Between builds, ranked lobbies and coffee." } }
+    { photo: "assets/me-window.webp", position: "50% 73%", alt: "Raywel in a black jacket by a sunlit window", back: { tag: "Window seat", note: "Face card says villain. Personality says side quest." } },
+    { photo: "assets/gallery/low-angle-800.webp", position: "50% 100%", alt: "Raywel wearing a backwards cap at the coffee shop", back: { tag: "Coffee break", note: "Went for coffee. Came back with a camera roll full of this angle." } },
+    { photo: "assets/gallery/streetlights-800.webp", position: "50% 85%", alt: "Raywel running under streetlights in a backwards cap", back: { tag: "Night run", note: "Late for absolutely nothing." } },
+    { photo: "assets/me-cafe.webp", alt: "Raywel photographing dried flowers at a café", back: { tag: "Table for two", note: "Just me and a tiny vase getting a full photoshoot." } },
+    { photo: "assets/gallery/hanging-stars-800.webp", position: "50% 64%", alt: "Raywel sitting on a bench beneath hanging stars", back: { tag: "Looking up", note: "Count the stars on the ceiling. I lost track." } },
+    { photo: "assets/me-sofa-800.webp", alt: "Raywel on a graffiti-covered sofa", back: { tag: "On the couch", note: "All black so the couch could do the talking." } }
   ],
 
   marquee: ["C#", "Graphic design", "Basketball", "Valorant", "WinForms", "Photoshop", "Video editing", "Unity", "The Court's Coder"],
 
   about: [
-    "On the court, some people call me Yao Ming. Others call me The Court’s Coder.",
+    "I also go by Matimbu. On the court, it’s Yao Ming or The Court’s Coder.",
     "When I’m off the court, I’m usually in a Valorant lobby with the squad or cutting together footage of my friends. People change, memories don’t. That’s why I keep the camera around.",
     "For my development work, head to my [portfolio](https://matimbu.github.io/portfolio/)."
   ],
@@ -655,9 +657,9 @@ const SITE = {
   gallery: [
     {
       file: "studio-chair",
-      caption: "Channel inner energy",
+      caption: "The orange chair",
       alt: "Raywel sitting on an orange chair in front of a graffiti wall",
-      story: "Just finding the vibe.",
+      story: "The wall was loud enough. I wore black.",
       fav: true
     },
     { file: "under-the-lights", caption: "Under the lights", alt: "Raywel looking up under a tree strung with lights at night" },
@@ -667,6 +669,26 @@ const SITE = {
       alt: "Raywel in sunglasses holding a blue jacket with RAYWEL on it",
       story: "Made it my own.",
       fav: true
+    },
+    {
+      file: "low-angle", caption: "The front camera was on",
+      alt: "Low-angle selfie in a backwards cap under a window reflecting wires and sky",
+      story: "Half my face, half the sky. Keeping it."
+    },
+    {
+      file: "hanging-stars", caption: "Stars in broad daylight",
+      alt: "Raywel seated on a metal bench beneath hanging stars and strings of bulbs",
+      story: "I like how the stars are still up even with all that blue sky."
+    },
+    {
+      file: "crosswalk", caption: "Red shoes, white stripes",
+      alt: "Raywel stretching his arms out on a crosswalk under streetlights",
+      story: "The shoes made the shot."
+    },
+    {
+      file: "streetlights", caption: "Late for absolutely nothing.",
+      alt: "Raywel seen from behind on a tree-lined road at night",
+      story: "A little blurry, but you can still see the Lakers logo on my cap."
     },
     {
       file: "valorant-champs",
@@ -696,6 +718,19 @@ const SITE = {
       story: "My very first 1x1, from senior high. I still use it now that I'm in college."
     },
     { file: "cat-cameo", caption: "Cat cameo", alt: "Raywel holding a black cat" },
+    {
+      file: "toks",
+      caption: "Toks, my tuxedo cat",
+      alt: "Toks lying on her back beside a floral pillow",
+      story: "Toks went missing one day. I still miss her so much."
+    },
+    {
+      file: "nubi-desk",
+      caption: "Desk selfie with Nubi",
+      alt: "Raywel and his black cat Nubi taking a selfie at his desk",
+      story: "Nubi and me, sharing the desk for a selfie.",
+      wide: true
+    },
     { file: "nubi", caption: "Nubi, my cat", alt: "Nubi, a black cat, next to a blurred bunch of sunflowers" },
     { file: "behind-the-camera", caption: "Behind the camera", alt: "A hand on a camera whose screen shows the lens" },
     { file: "the-squad", caption: "The squad", alt: "A big group selfie with friends", fav: true },
@@ -721,9 +756,9 @@ const SITE = {
     },
     {
       file: "fit-check",
-      caption: "Maybe",
+      caption: "Studio fit check",
       alt: "Raywel standing in a studio with posters and a floor lamp",
-      story: "It's you."
+      story: "Posters, a floor lamp and me."
     },
     {
       file: "flower-wall",
