@@ -718,20 +718,22 @@ const SITE = {
       story: "My very first 1x1, from senior high. I still use it now that I'm in college."
     },
     { file: "cat-cameo", caption: "Cat cameo", alt: "Raywel holding a black cat" },
+    { file: "nubi", caption: "Nubi, my cat", alt: "Nubi, a black cat, next to a blurred bunch of sunflowers" },
     {
       file: "toks",
+      paired: true,
       caption: "Toks, my tuxedo cat",
       alt: "Toks lying on her back beside a floral pillow",
       story: "Toks went missing one day. I still miss her so much."
     },
     {
       file: "nubi-desk",
+      paired: true,
       caption: "Desk selfie with Nubi",
       alt: "Raywel and his black cat Nubi taking a selfie at his desk",
       story: "Nubi and me, sharing the desk for a selfie.",
       wide: true
     },
-    { file: "nubi", caption: "Nubi, my cat", alt: "Nubi, a black cat, next to a blurred bunch of sunflowers" },
     { file: "behind-the-camera", caption: "Behind the camera", alt: "A hand on a camera whose screen shows the lens" },
     { file: "the-squad", caption: "The squad", alt: "A big group selfie with friends", fav: true },
     {

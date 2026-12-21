@@ -4015,8 +4015,9 @@ function playButton() {
 }
 
 // report(state) hears "ready", "playing", "paused" and "ended"
-function watchPlayer(frame, tiktok, report) {
+function watchPlayer(frame, tiktok, report, progress) {
   let live = true;
+  let timer;
   const STATES = { 0: "ended", 1: "playing", 2: "paused" };
   if (tiktok) {
     const onMessage = (e) => {
@@ -4030,7 +4031,9 @@ function watchPlayer(frame, tiktok, report) {
         }
       }
       if (!d || !d["x-tiktok-player"]) return;
+      if (d.type === "onCurrentTime" && d.value) progress(d.value.currentTime, d.value.duration);
       if (d.type === "onPlayerReady") report("ready");
+      if (d.type === "onPlayerError") report("error");
       if (d.type === "onStateChange" && STATES[d.value]) report(STATES[d.value]);
     };
     addEventListener("message", onMessage);
@@ -4044,7 +4047,14 @@ function watchPlayer(frame, tiktok, report) {
       if (!live) return;
       frame.ytPlayer = new YT.Player(frame, {
         events: {
-          onReady: () => live && report("ready"),
+          onReady: ({ target }) => {
+            if (!live) return;
+            report("ready");
+            const update = () => progress(target.getCurrentTime(), target.getDuration());
+            timer = setInterval(update, 150);
+            update();
+          },
+          onError: () => live && report("error"),
           onStateChange: (e) => live && STATES[e.data] && report(STATES[e.data])
         }
       });
@@ -4052,6 +4062,7 @@ function watchPlayer(frame, tiktok, report) {
     .catch(() => {});
   return () => {
     live = false;
+    clearInterval(timer);
   };
 }
 
@@ -4096,16 +4107,77 @@ SITE.youtube.forEach((ch, i) => {
   let nle = null;
   let nleTc = null;
   let nleHead = null;
+  let ruler, total, player, pendingSeek;
+  let seeking = false;
+  const durations = new Map();
+  for (const v of videos) {
+    if (/^\d+:\d\d$/.test(v.note)) {
+      const [min, sec] = v.note.split(":").map(Number);
+      durations.set(v.id, min * 60 + sec);
+    }
+  }
+  function clock(seconds) {
+    const s = Math.floor(seconds);
+    return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+      .map(n => String(n).padStart(2, "0")).join(":");
+  }
+  function position(v, fraction) {
+    const duration = durations.get(v.id);
+    const pct = (videos.indexOf(v) + fraction) * 100 / videos.length;
+    const time = duration ? clock(duration * fraction + 1e-6) : fraction ? Math.round(fraction * 100) + "%" : clock(0);
+    const label = "TC " + time;
+    const length = duration ? "/ " + clock(duration) : "";
+    if (nleTc.textContent !== label) nleTc.textContent = label;
+    if (total.textContent !== length) total.textContent = length;
+    nleHead.style.left = pct + "%";
+    if (!seeking) ruler.value = String(Math.round(pct * 100));
+    ruler.setAttribute("aria-valuetext", v.title + ", " + time);
+  }
+  function progress(seconds, duration) {
+    if (!(duration > 0) || !Number.isFinite(duration) || seeking) return;
+    durations.set(current.id, duration);
+    if (pendingSeek != null) {
+      const target = pendingSeek * duration;
+      position(current, pendingSeek);
+      pendingSeek = null;
+      if (tiktok) player.contentWindow.postMessage({ "x-tiktok-player": true, type: "seekTo", value: target }, "https://www.tiktok.com");
+      else player.ytPlayer.seekTo(target, true);
+    } else if (Number.isFinite(seconds)) {
+      position(current, Math.max(0, Math.min(1, seconds / duration)));
+    }
+  }
   const nleSegs = [];
   if (videos.length) {
     nle = el("div", "nle-bar mono");
     const nleTop = el("div", "nle-top");
     nleTc = el("span", "nle-tc", "00:00:00:00");
-    const nleFps = el("span", "nle-fps", tiktok ? "60 FPS · CLIP" : "24 FPS · SEQ");
-    nleTop.append(nleTc, nleFps);
+    total = el("span", "nle-duration");
+    nleTop.append(nleTc, total);
     const nleTrack = el("div", "nle-track");
-    const nleRuler = el("div", "nle-ruler");
-    nleRuler.setAttribute("aria-hidden", "true");
+    ruler = el("input", "nle-ruler");
+    ruler.type = "range";
+    ruler.max = "10000";
+    ruler.setAttribute("aria-label", "Seek across " + ch.name + " videos");
+    ruler.title = "Click or drag to seek";
+    function selection() {
+      const offset = ruler.valueAsNumber * videos.length / 10000;
+      const index = Math.min(videos.length - 1, Math.floor(offset));
+      return [videos[index], offset - index];
+    }
+    ruler.addEventListener("input", () => {
+      seeking = true;
+      position(...selection());
+    });
+    ruler.addEventListener("change", () => {
+      const [v, fraction] = selection();
+      seeking = false;
+      unpeek();
+      if (v !== current || !playing) show(v, true, fraction);
+      else {
+        pendingSeek = fraction;
+        if (durations.has(v.id) && (tiktok || player.ytPlayer?.seekTo)) progress(0, durations.get(v.id));
+      }
+    });
     const nleClips = el("div", "nle-clips");
     videos.forEach((v, idx) => {
       const seg = el("button", "nle-seg");
@@ -4116,7 +4188,7 @@ SITE.youtube.forEach((ch, i) => {
       seg.append(el("span", "nle-seg-num", String(idx + 1).padStart(2, "0")), el("span", "nle-seg-lbl", v.title));
       seg.addEventListener("click", () => {
         tactileSound("tick");
-        if (current && current.id === v.id && !playing) return;
+        if (current && current.id === v.id) return;
         unpeek();
         show(v, false);
       });
@@ -4125,7 +4197,7 @@ SITE.youtube.forEach((ch, i) => {
     });
     nleHead = el("span", "nle-head");
     nleHead.setAttribute("aria-hidden", "true");
-    nleTrack.append(nleRuler, nleClips, nleHead);
+    nleTrack.append(ruler, nleClips, nleHead);
     nle.append(nleTop, nleTrack);
     media.append(stage, caption, nle);
   } else {
@@ -4165,7 +4237,7 @@ SITE.youtube.forEach((ch, i) => {
     setTimeout(reveal, 1500); // don't wait forever on a slow network
   }
 
-  function show(v, play) {
+  function show(v, play, fraction = 0) {
     current = v;
     playing = play;
     fit();
@@ -4175,13 +4247,13 @@ SITE.youtube.forEach((ch, i) => {
       r.setAttribute("aria-pressed", String(on));
     });
     if (nle) {
-      const idx = Math.max(0, videos.findIndex((x) => x.id === v.id));
-      const dur = /^\d+:\d\d$/.test(v.note || "") ? `00:${v.note.padStart(5, "0")}:00` : `00:00:${String((idx + 1) * 12).padStart(2, "0")}:00`;
-      nleTc.textContent = play ? `REC ● ${dur}` : `TC ${dur}`;
+      pendingSeek = fraction || null;
+      position(v, fraction);
       nle.classList.toggle("is-playing", Boolean(play));
-      nleSegs.forEach((s) => s.classList.toggle("active", s.dataset.id === v.id));
-      const pct = videos.length ? ((idx + 0.5) / videos.length) * 100 : 0;
-      nleHead.style.left = `${pct.toFixed(2)}%`;
+      nleSegs.forEach((s) => {
+        s.classList.toggle("active", s.dataset.id === v.id);
+        s.setAttribute("aria-pressed", String(s.dataset.id === v.id));
+      });
     }
     captionState.textContent = play ? "Now playing" : tiktok ? "Clip" : v.short ? "Short" : "Video";
     captionTitle.textContent = v.title;
@@ -4191,6 +4263,7 @@ SITE.youtube.forEach((ch, i) => {
     stopWatching = null;
     if (play) {
       const frame = tiktok ? tiktokFrame(v) : youtubeFrame(v);
+      player = frame;
       swapIn(frame, (reveal) => frame.addEventListener("load", reveal, { once: true }));
       // The caption follows the player: if it's ready but hasn't started
       // after a moment (iPhones block videos with sound from starting on
@@ -4198,13 +4271,16 @@ SITE.youtube.forEach((ch, i) => {
       // cover comes back.
       let started = false;
       let nudge = null;
-      stopWatching = watchPlayer(frame, tiktok, (state) => {
+      const stop = watchPlayer(frame, tiktok, (state) => {
         if (current !== v || !playing) return;
         if (state === "ready") {
           clearTimeout(nudge);
           nudge = setTimeout(() => {
             if (!started && current === v && playing) captionState.textContent = "Tap the video";
           }, 2500);
+        } else if (state === "error") {
+          show(v, false);
+          captionState.textContent = "Unavailable";
         } else if (state === "playing") {
           started = true;
           captionState.textContent = "Now playing";
@@ -4213,7 +4289,11 @@ SITE.youtube.forEach((ch, i) => {
         } else if (state === "ended") {
           show(v, false);
         }
-      });
+      }, progress);
+      stopWatching = () => {
+        clearTimeout(nudge);
+        stop();
+      };
       return;
     }
     const btn = el("button", "thumb");
@@ -4392,7 +4472,7 @@ addEventListener("resize", () => stageFits.forEach((fit) => fit()));
     img.loading = "lazy";
     img.decoding = "async";
     // a small play mark says the covers lead to the videos
-    c.append(img, el("span", "peek-play"));
+    c.append(img, el("span", "peek-play"), el("span", "peek-title", v.title));
     // covers first: tapping one opens the players on that video's cover
     c.addEventListener("click", () => {
       card.select(v.id);
@@ -4513,6 +4593,7 @@ gallery.forEach((p, i) => {
   tile.style.setProperty("--d", i % 3);
   const frameNum = `${String(i + 1).padStart(2, "0")}A`;
   tile.dataset.frame = frameNum;
+  if (p.paired) tile.classList.add("paired");
   tile.setAttribute("aria-label", p.video ? `Play the clip: ${p.caption}` : `View photo: ${p.caption}`);
   const img = el("img");
   img.loading = "lazy";
@@ -4563,7 +4644,7 @@ gallery.forEach((p, i) => {
   }
   // Captions type themselves out: on each hover on computers, and once the
   // tile has finished revealing on phones (where captions always show)
-  if (!reduceMotion) {
+  if (!reduceMotion && !p.paired) {
     if (canHover) {
       onHover(tile, () => typeCaption(caption, p.caption));
     } else {
