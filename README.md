@@ -1,18 +1,21 @@
 # Raywel Francis Martin — off the clock
 
-### 🔗 [matimbu.github.io/raywelfrancismartin](https://matimbu.github.io/raywelfrancismartin/)
+[Visit the site](https://matimbu.github.io/raywelfrancismartin/) · [Watch my videos](https://matimbu.github.io/raywelfrancismartin/watch/) · [Developer portfolio](https://matimbu.github.io/portfolio/)
 
-![The intro: my name in big italic serif, a small New pill over it, and four of my photos around it](assets/readme/intro.jpg)
+I’m Raywel, a student in Malolos. My friends call me Matimbu. I build games, play basketball and film my friends. This is where I keep the things we make and the moments I want to remember.
 
-Share it with friends (hit the copy button on the right):
+![Light homepage with Raywel’s name beside a stack of four prints, starting with his camera portrait](assets/readme/cover.jpg)
 
-```
-https://matimbu.github.io/raywelfrancismartin/
-```
+## The new homepage
 
-My personal site: the things I make, what I do for fun, what I believe in, and where to find me. My developer portfolio lives at [matimbu.github.io/portfolio](https://matimbu.github.io/portfolio/).
+Use the arrows to browse the four prints. Tap a photo to read the note on the back, or focus it and press Enter or Space. On desktop you can drag the top print around. **Reset photos** puts it back.
 
-Built with plain HTML, CSS and JavaScript, plus [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling. No framework, no build step.
+The site opens in light mode and remembers your theme choice. The speaker button controls sound effects. Recent updates now appear under **Right now** in About.
+
+<p align="center">
+  <img src="assets/readme/night.jpg" width="75%" alt="Dark desktop homepage with cream type on charcoal">
+  <img src="assets/readme/phone.jpg" width="21.65%" alt="Mobile homepage with the photo stack below the introduction">
+</p>
 
 ## Links worth sharing
 
@@ -24,21 +27,35 @@ Built with plain HTML, CSS and JavaScript, plus [Lenis](https://github.com/darkr
 
 ## What's on it
 
-- **Intro**: my name with four of my photos around it, what I do, and where I'm based, with a small **New** pill over my name for what's just been added. The first visit in a session opens on an "RM." curtain.
-- **01 About**: who I am, what I'm up to right now, the names people call me, and the story so far, from the pandemic days to Malolos Rush.
-- **02 Crafts**: things I've made, from my memory videos and the Cheesy Potato Balls poster to The Hive Kiosk and Malolos Rush. Hover a row for a preview.
-- **03 Off the clock**: my hobbies; my IM BUSY playlist and current pick, spinning on a record; how I play (On the court, drawn on a coach's board); my all-time starting five as NBA 2K26 MyTEAM cards; and Sova, the agent I main.
-- **04 What I believe**: the things I live by, and my motto: focus on what I can control.
-- **05 Watch Me**: my YouTube and TikTok clips, opening on a fan of their covers.
-- **06 Snapshots**: photos I kept, each with a caption and a story, in a full-screen viewer.
-- **07 Contact**: email, Instagram, YouTube, TikTok, GitHub, LinkedIn, Discord and my Valorant ID.
+| Section | What’s inside |
+| --- | --- |
+| [About](https://matimbu.github.io/raywelfrancismartin/#about) | My nicknames, my birthplace in Labuan and the story behind Malolos Rush. |
+| [Projects](https://matimbu.github.io/raywelfrancismartin/#crafts) | Memory videos, poster designs, The Hive Kiosk and a playable Malolos Rush demo. |
+| [Hobbies](https://matimbu.github.io/raywelfrancismartin/#hobbies) | My playlist, basketball plays, starting five and Valorant main. |
+| [Beliefs](https://matimbu.github.io/raywelfrancismartin/#beliefs) | Why I try to focus on what I can control. |
+| [Videos](https://matimbu.github.io/raywelfrancismartin/#channels) | YouTube and TikTok clips with a timeline under the player. |
+| [Gallery](https://matimbu.github.io/raywelfrancismartin/#gallery) | Photos with captions and stories, in a grid or on a contact sheet. |
+| [Contact](https://matimbu.github.io/raywelfrancismartin/#connect) | Social links, email and my Discord and Valorant IDs. |
 
 ## Things to try
+
+### Look through the photos
+
+Choose **35mm Sheet** in the gallery. On desktop, move the pointer over a frame for a closer look. Select a photo to open the full-screen viewer.
+
+![Moments I Kept gallery with the 35mm contact sheet selected](assets/readme/contact-sheet.jpg)
+
+### On the court
+
+Pick a zone on the [half-court shot chart](https://matimbu.github.io/raywelfrancismartin/#court) to see the moves, ratings and badges I use there.
 
 ![My starting five as NBA 2K26 cards: Rondo, Kobe, Jordan, LeBron and Yao](assets/readme/cards.jpg)
 
 - Hover a starting-five photo (tap it on a phone) to turn it into its 2K card. The first time, the cards open like a pack, walkouts and all; **Open the pack again** replays it. The tab on a card switches its badges and its attributes (the whole build, like 2K26's upgrade screen), and the switch on Yao's card brings Shaq in front. The biggest pulls bring the crowd up. Badges sit on 2K26's shields in their level's colour, Legend in 2K's red. **Full view** under every card opens it big in the middle of the screen, so the small numbers and badges read without zooming the browser; the arrows under it (or the arrow keys, or a swipe) go on through the five.
 - Move the mouse around a turned card (or tilt your phone) and its layers come apart like a holo card.
+
+### Games and controls
+
 - Click **Sova**, then **LOCK IN**.
 - With Sova's wall on screen, press **Q**, **E**, **C** and **X** for his abilities, like in the game. Hunter's Fury needs its ult points first.
 - Type **sova** anywhere to launch the Owl Drone.
@@ -48,12 +65,14 @@ Built with plain HTML, CSS and JavaScript, plus [Lenis](https://github.com/darkr
 - In **On the court**, turn over my player's card under the intro: my NBA 2K26 MyCAREER build on a card like the game's builds screen, in G.O.A.T. gold. Its tab goes to the whole build and my jumper (Mochi, with its grades), then to all 35 badges and my 4 personality badges (point at one, or tap it, to read what it does; the icons are my own, one per badge group), then to my moves: my dribble and post animations. **Full view** under it (like under the starting five) opens the card big in the middle of the screen, with **Save as picture** (a 1080 x 1350 post: the share sheet on a phone, a download on a computer).
 - The coach's board beside it draws three power forward plays: Back door (the cut ends in an easy layup), Horns (pick and pop) and 5-out post. Tap a tab under the board to draw one, or point at a word on the wall (tap it on a phone) to call up its play. Slow-mo draws it at a walk; a caption under the court says what each step is. **Guess the play** draws one with no name on it: pick it with the tabs and keep a streak going. The corner button opens the board big, in the middle of the screen. **Draw a play** opens it big in Coach mode: five players start 5 out; drag one to cut, or onto a teammate to set a screen; drag whoever has the ball to dribble, to the rim to drive, or onto a teammate to pass; tap them to shoot. Undo, Clear, and Replay draws your play again step by step (it's kept in your browser for next time). **Defense** puts an X on each player (drag one to guard tighter, or switch). **Share** makes a link: whoever opens it gets the board big with your play drawing itself (the share sheet on a phone, copied on a computer). **Save picture** makes a 1080 x 1080 picture of the play with its steps listed under it.
 - Tap my **Discord** or **Valorant** name under Contact to copy it.
-- Flip between dark and light with the toggle at the top right.
-- A few touches are redone in plain CSS/JS from [Vengeance UI](https://www.vengenceui.com/components) (a React library) in the site's own colours: a spotlight that follows the mouse along the header links, a glowing border circling a hobby card you point at, double underlines drawing in under links, words rising into place in the story and hobby titles, numbers in About that count up (`stats`), a "Before you ask" accordion above the contact links (`faq`), and lights sliding down faint lines behind Let's talk.
+
+Print the page or save it as a PDF for a one-page version with my bio, beliefs, projects and contact details.
 
 ## Editing
 
-Everything the site says is in `content.js`, grouped by section (`about`, `walls`, `story`, `crafts`, `hobbies`, `playlist`, `beliefs`, `quote`, `stats`, `faq`, `youtube`, `gallery`, `links`). The comments in it explain each option. When something new goes up, add a line to `recent` so the New pill shows it.
+The site uses plain HTML, CSS and JavaScript with [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling. There’s no build step.
+
+In `content.js`, edit `statement` for the short introduction and `floaters` for the photo stack. The first item goes on top. Each print has a photo, alt text and a note on the back. Add dated entries to `recent` for the update link under **Right now**. The rest of the content is grouped by section.
 
 After changing `content.js`, `main.js` or `style.css`, bump the `?v=` number on them in `index.html` (and after changing `rush.js`, its `?v=` in `main.js`) so returning visitors don't get old cached copies (GitHub Pages caches files for 10 minutes). For the same reason, a replaced picture gets a new file name instead of overwriting the old one. Entries containing `TODO` show up (outlined in yellow) only when previewing locally; the live site skips them. Old iPhones get new `color-mix()` and `cqw` styles rewritten for them by `legacy.js` automatically, as long as a mixed colour is a `--variable` set to a plain colour (hex or `rgb()`).
 
@@ -65,7 +84,7 @@ To publish, commit and push to `main`. GitHub Pages redeploys in about a minute.
 - `404.html` is Airball, the page GitHub Pages shows for any address that doesn't exist.
 - `rush.js` is the Malolos Rush teaser game, loaded only when someone presses Play (or opens the site with `#malolos-rush`). Its leaderboard is a free Firebase project (Cloud Firestore, project `malolos-rush`), ranked by score (metres + 10 × coins), which the game works out from each run's metres and coins. It works with either version of the database's rules: the first ones (a run is a name, metres and coins) or the later ones (with the score too, which must add up); the game posts with the score and, if that's refused, again without it. A fake run can be deleted in the console's Firestore Data tab.
 - `legacy.js` is for old iPhones (iOS 15 and older, like the iPhone 7): their Safari doesn't know `color-mix()` or container units (`cqw`), which the 2K cards and some glows use, so this file rewrites the styles for them. Only those browsers load it.
-- `watch/index.html` is a share page for the videos. It has its own preview card (`assets/og-watch.jpg`) and sends people on to Watch Me.
+- `watch/index.html` is a share page for the videos. It has its own preview card (`assets/og-watch.jpg`) and sends people to My videos.
 
 ## Photos and other files
 
@@ -75,7 +94,7 @@ To publish, commit and push to `main`. GitHub Pages redeploys in about a minute.
 - Edited a photo in Lightroom? Export a full-size JPEG into `images/` and re-crop it, or export straight to the matching file in `assets/` at the same size (`me-shop.jpg` 480×640, `me-cafe.jpg` 480×600, `me-camera.jpg` 480×480, `me-sofa.jpg` 640×480), then remake its `.webp` twin, which is the one the page shows.
 - `assets/aka/` holds the photos on the Also known as wall.
 - `assets/five/` holds the starting-five photos (480×640), and mine for my own card (off the page for now). `assets/five/cut/` holds the players (and me) cut out for the 2K cards: 600×800 transparent WebP in the card's shape, framed so a head, a hand or the ball breaks over the card's top edge (`cut` in `content.js`).
-- `assets/youtube/` and `assets/tiktok/` hold the designed video covers (720×1280, plus light `-480` copies for the Watch Me fan). The full-size 1080×1920 covers are in `exports/`. TikTok's own thumbnail links expire, so each TikTok clip also keeps its original thumbnail here, named after its video ID.
+- `assets/youtube/` and `assets/tiktok/` hold the designed video covers (720×1280, plus light `-480` copies for the video preview). The full-size 1080×1920 covers are in `exports/`. TikTok's own thumbnail links expire, so each TikTok clip also keeps its original thumbnail here, named after its video ID.
 - `assets/valorant/` holds Sova's art, icon and ability icons (from [valorant-api.com](https://valorant-api.com)). Riot's fan-content notice has to stay under the Agents I main wall while they're used.
 - `assets/audio/` holds the Sova sounds. Every sound on the main page plays through one mixer that evens out their volume, and the Sound switch on Sova's wall mutes them all (Airball has its own switch). The click, whoosh and 2K pack sounds are made in code, so they have no files.
 - `assets/og-image.jpg` (1200×630) is the picture people see when the link is shared in Messenger, Discord, Facebook or X. To change it, replace the file at the same size. Apps cache previews, so to refresh one after a change, paste the link into [Facebook's Sharing Debugger](https://developers.facebook.com/tools/debug/) and press "Scrape Again".
