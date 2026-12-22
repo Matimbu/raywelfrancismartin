@@ -1,6 +1,6 @@
 # Raywel Francis Martin — off the clock
 
-[Visit the site](https://matimbu.github.io/raywelfrancismartin/) · [Watch my videos](https://matimbu.github.io/raywelfrancismartin/watch/) · [Developer portfolio](https://matimbu.github.io/portfolio/)
+[Visit the site](https://matimbu.github.io/raywelfrancismartin/) · [Watch my videos](https://matimbu.github.io/raywelfrancismartin/watch/) · [Developer portfolio](https://matimbu.github.io/portfolio/) · [Play Malolos Rush](https://malolos-rush-play.web.app/)
 
 I’m Raywel, a student in Malolos. My friends call me Yao. Others call me Jenduks. I build games, play basketball and film my friends. This is where I keep the things we make and the moments I want to remember.
 
